@@ -52,7 +52,7 @@ const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
 let bigMouth=true;try{bigMouth=localStorage.getItem('eaterBig')!=='0'}catch(e){}
-const ZOOMS=[1,.85,.7,.55,.45,.35];let zi=2;try{const r=localStorage.getItem('eaterZoom3');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
+const ZOOMS=[1.5,1.25,1,.85,.7];let zi=2;try{const r=localStorage.getItem('eaterZoom4');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
 const GAIN=2.1;let skin='#e0ac8a',edge=0;const sk=document.createElement('canvas');sk.width=sk.height=8;const skx=sk.getContext('2d',{willReadFrequently:true});
 function scl(){return Math.max(CW/video.videoWidth,CH/video.videoHeight)*ZOOMS[zi]}
 function anchor(){
@@ -84,7 +84,7 @@ $('dice').onclick=()=>{unlock();newCostume()};
 function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
 $('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
 function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}
-showZoom();$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom3',zi)}catch(e){}};
+showZoom();$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom4',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
 
 // ---- 遊戲狀態 ----
@@ -201,11 +201,11 @@ function warpedSource(){
   return gc;
 }
 const bgc=document.createElement('canvas');bgc.width=48;bgc.height=64;const bgx=bgc.getContext('2d');
-function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=c*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.25:(CH-dh)/2,c}}
+function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=Math.min(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.2:(CH-dh)/2,c}}
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
   const g=vgeo(),src=warpedSource();
-  if(ZOOMS[zi]<1){const cw=vw*g.c,ch=vh*g.c;bgx.drawImage(video,0,0,48,64);ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.imageSmoothingEnabled=true;ctx.drawImage(bgc,(CW-cw)/2,(CH-ch)/2,cw,ch);ctx.restore();ctx.fillStyle='#ffffff40';ctx.fillRect(0,0,CW,CH)}
+  if(g.dw<CW-1||g.dh<CH-1){const cw=vw*g.c,ch=vh*g.c;bgx.drawImage(video,0,0,48,64);ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.imageSmoothingEnabled=true;ctx.drawImage(bgc,(CW-cw)/2,(CH-ch)/2,cw,ch);ctx.restore();ctx.fillStyle='#ffffff40';ctx.fillRect(0,0,CW,CH)}
   ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(src,CW-g.ox-g.dw,g.oy,g.dw,g.dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
@@ -435,7 +435,7 @@ $('go').onclick=async()=>{
     const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},outputFaceBlendshapes:true,runningMode:'VIDEO',numFaces:1});
     try{lm=await FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,opt('CPU'))}
     g.textContent='開啟鏡頭中…';
-    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:1280}}});
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}}});
     await video.play();
     cam=true;face.ok=false;detect();
     g.style.display='none';startGame();
