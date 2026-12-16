@@ -124,9 +124,12 @@ function groundAt(x){for(const h of holes)if(x>h.x+h.f+4&&x<h.x+h.w-4)return -1e
 function support(){let m=groundAt(P.x);const hw=P.r*.7;for(const o of obs)for(const dx of[-hw,0,hw])m=Math.max(m,hAt(o,P.x+dx));return m}
 const TILE=24;let voiceT=0;
 let grounded=true,coins=[],birds=[],pops=[],holes=[],voice=false,keyA=false,micLv=0,mth=.15,fell=false;
+function holeLen(){const sp=speed*speedMul,r=Math.random();let d;
+  if(r<.25)d=.25+Math.random()*.15;else if(r<.55)d=1+Math.random()*2;else if(r<.8)d=3+Math.random()*5;else if(r<.93)d=8+Math.random()*7;else d=15+Math.random()*15;
+  return d*sp}
 function spawn(){
   const lvl=score;
-  if(lvl>=2&&Math.random()<.32){const r=Math.random(),w=r<.3?50+Math.random()*40:r<.6?120+Math.random()*120:(r<.85||lvl<10)?280+Math.random()*200:600+Math.random()*700;holes.push({x:W+20,w,f:0});spawnIn=1.4+Math.random()+w/(speed*speedMul);return}
+  if(lvl>=2&&Math.random()<.32){const w=holeLen();holes.push({x:W+20,w,f:0});spawnIn=1.4+Math.random()+w/(speed*speedMul);return}
   if(lvl>=6&&Math.random()<.2){birds.push({x:W+30,y:GROUND-96,f:0});spawnIn=1.6+Math.random();return}
   const pool=TYPES.filter(t=>lvl>=4||!['crate2','house'].includes(t.k));
   const t=pool[Math.floor(Math.random()*pool.length)];
@@ -154,7 +157,7 @@ function step(dt){
   const feet=GROUND-P.y,sup=support();
   grounded=false;
   if(sup<-1e8){if(feet<-110){fell=true;over();return}}
-  else if(feet<-TOL&&sup>=0){fell=true;over();return}
+  else if(prevFeet<-TOL&&sup>=0){fell=true;over();return}
   else if(feet<=sup){
     if(sup-feet<=TOL||prevFeet>=sup-TOL){P.y=GROUND-sup;P.vy=0;grounded=true}
     else{over();return}
@@ -209,7 +212,7 @@ function draw(){
   if(state==='run'&&holes.some(h=>h.f<h.w&&h.x<P.x+P.r+TILE*3+60&&h.x+h.w>P.x)){const zx=P.x+P.r*.7;ctx.setLineDash([5,4]);ctx.strokeStyle=voice?'#f77f00':'#ffffffcc';ctx.lineWidth=2;for(let i=0;i<3;i++)ctx.strokeRect(zx+i*TILE+1,GROUND-1,TILE-2,13);ctx.setLineDash([])}
 }
 let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;flash=Math.max(0,flash-dt);step(dt);draw();requestAnimationFrame(loop)}
+function loop(now){let dt=Math.min(.1,(now-last)/1000);last=now;flash=Math.max(0,flash-dt);while(dt>1e-4){const d=Math.min(dt,1/120);step(d);dt-=d}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 
 // ---- 眨眼偵測 ----
