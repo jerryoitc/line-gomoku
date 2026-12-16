@@ -31,12 +31,12 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162303';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162305';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <video id="video" playsinline muted></video>
-<div class="corner l"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="dice" aria-label="換裝">🎲</button><button id="toon" aria-label="卡通風格">🎨</button></div>
+<div class="corner l"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="dice" aria-label="換裝">🎲</button></div>
 <div class="corner r"><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
 <div class="top">
   <div class="fat"><small><span>胖胖度</span><span id="fatTxt">0 / 12</span></small><div class="bar"><i id="fatBar"></i></div></div>
@@ -59,7 +59,7 @@ const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
 let bigMouth=true;try{bigMouth=localStorage.getItem('eaterBig')!=='0'}catch(e){}
-let toon=true;try{toon=localStorage.getItem('eaterToon')!=='0'}catch(e){}
+let toon=false;
 const ZOOMS=[1.5,1.25,1,.85,.7];let zi=2;try{const r=localStorage.getItem('eaterZoom4');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
 const GAIN=2.1;
 const map={k:0,Sx:0,Sy:0,cx:0,cy:0};let FW=150,CHINY=500;
@@ -91,8 +91,6 @@ const sfx={
 };
 function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';try{localStorage.setItem('eaterMute',m?'1':'0')}catch(e){}}
 $('dice').onclick=()=>{unlock();newCostume()};
-function showToon(){$('toon').classList.toggle('off',!toon)}showToon();
-$('toon').onclick=()=>{toon=!toon;showToon();try{localStorage.setItem('eaterToon',toon?'1':'0')}catch(e){}};
 function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
 $('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
 function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}
@@ -132,7 +130,7 @@ function spawn(){
   spawnT=Math.max(.45,1-(level-1)*.1)*(.7+Math.random()*.6);
 }
 
-function mouthR(){const big=bigMouth&&gl;return[Math.max(face.mw*(big?1.7:1),face.w*.32,50),Math.max(face.mw*(big?1.05:.7),face.w*.2,40)]}
+function mouthR(){const mx=bigMouth&&gl?MAGX:1,my=bigMouth&&gl?MAGY:1;return[Math.max(face.mw*(.75+.25*mx),face.w*.32,50),Math.max(face.mw*(.5+.17*my),face.w*.2,40)]}
 function inMouth(it){const[rx,ry]=mouthR(),dx=(it.x-face.mx)/(rx+it.size*.35),dy=(it.y-face.my)/(ry+it.size*.35);return dx*dx+dy*dy<1}
 function bite(){
   if(state!=='run'||sick>0)return;
@@ -501,9 +499,11 @@ const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
 // 依大嘴特效把原始點推到放大後的位置（著色器的反向）
-const MAGX=3.6,MAGY=2.4;
+let MAGX=1,MAGY=1,magS=1;
+// 張嘴程度 → 放大倍率：閉 1 倍、微開 2 倍、半開 3 倍、全開 5 倍
+function magFor(o){const P=[[0,1],[.12,2],[.45,3],[.85,5]];o=Math.max(0,Math.min(.85,o));for(let i=1;i<P.length;i++)if(o<=P[i][0]){const[a,b]=P[i-1],[c,d]=P[i];return b+(d-b)*(o-a)/(c-a)}return 5}
 function fwd(p){
-  if(!(bigMouth&&gl&&warp.on))return p;
+  if(!(bigMouth&&gl&&warp.on)||MAGX<=1.001)return p;
   const asp=video.videoWidth/video.videoHeight,dx=(p.x-warp.cx)*asp,dy=p.y-warp.cy,rx=warp.rx,ry=warp.ry;
   if(Math.hypot(dx/rx,dy/ry)>=1)return p;
   const g=(X,Y)=>{const t=Math.min(1,Math.hypot(X/rx,Y/ry)),t3=t*t*t;return[X*(1/MAGX+(1-1/MAGX)*t3),Y*(1/MAGY+(1-1/MAGY)*t3)]};
@@ -531,6 +531,7 @@ function detect(){
       {const pts=OVAL.map(i=>mapPt(fwd(L[i])));const wc=mapPt(fwd(L[152]));L2('chin',wc.y);const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}))}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
+      magS+=(magFor(face.open)-magS)*.5;MAGX=magS;MAGY=1+(magS-1)*.7;
       {const t=mapPt(L[10]),e1=mapPt(L[33]),e2=mapPt(L[263]);const[el,er]=e1.x<e2.x?[e1,e2]:[e2,e1];face.top=t;face.el=el;face.er=er;face.nose=nose;face.roll=Math.atan2(er.y-el.y,er.x-el.x)}
       face.ok=true;face.seen=performance.now();
       {let mn=1,mx=0,my=0,mny=1;for(const i of OVAL){const q=L[i];mn=Math.min(mn,q.x);mx=Math.max(mx,q.x);mny=Math.min(mny,q.y);my=Math.max(my,q.y)}edge=(mn<.01||mx>.99||mny<.01||my>.99)?performance.now():edge}
