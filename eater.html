@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162300';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162303';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -132,11 +132,13 @@ function spawn(){
   spawnT=Math.max(.45,1-(level-1)*.1)*(.7+Math.random()*.6);
 }
 
+function mouthR(){const big=bigMouth&&gl;return[Math.max(face.mw*(big?1.7:1),face.w*.32,50),Math.max(face.mw*(big?1.05:.7),face.w*.2,40)]}
+function inMouth(it){const[rx,ry]=mouthR(),dx=(it.x-face.mx)/(rx+it.size*.35),dy=(it.y-face.my)/(ry+it.size*.35);return dx*dx+dy*dy<1}
 function bite(){
   if(state!=='run'||sick>0)return;
   sfx.chomp();
-  const R=Math.max(face.mw*(bigMouth&&gl?1.4:.9),face.w*.3,44);
-  const hit=items.filter(it=>Math.hypot(it.x-face.mx,it.y-face.my)<R+it.size*.3);
+  const now=performance.now();
+  const hit=items.filter(it=>inMouth(it)||now-(it.seenOpen||0)<450);
   if(!hit.length)return;
   items=items.filter(it=>!hit.includes(it));
   const bad=hit.find(it=>it.bad);
@@ -177,7 +179,7 @@ function loop(now){
     elapsed=(now-tStart)/1000;$('time').textContent=elapsed.toFixed(1);
     if(sick>0)sick-=dt;
     spawnT-=dt;if(spawnT<=0)spawn();
-    items.forEach(it=>{it.y+=it.vy*dt;it.r+=it.vr*dt});
+    items.forEach(it=>{const im=face.ok&&inMouth(it);if(im&&isOpen)it.seenOpen=performance.now();it.y+=it.vy*dt*(im&&isOpen?.3:1);it.r+=it.vr*dt});
     items=items.filter(it=>it.y<CH+80);
   }
   parts.forEach(p=>{p.vy+=600*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt});parts=parts.filter(p=>p.l>0);
@@ -195,20 +197,20 @@ try{
   const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
   const pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,1.-(p.y+1.)*.5);gl_Position=vec4(p,0,1);}'));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D tex;uniform vec2 c,px;uniform float r,asp,m,toon;varying vec2 uv;vec3 S(vec2 p){return texture2D(tex,p).rgb;}float Lu(vec3 c){return dot(c,vec3(.299,.587,.114));}void main(){vec2 d=uv-c;d.x*=asp;float t=length(d)/max(r,1e-5);vec2 s=uv;float k=1.;if(t<1.){k=mix(1./m,1.,t*t*t);vec2 dd=d*k;dd.x/=asp;s=c+dd;}vec3 col=S(s);if(toon>.5){vec2 o=px*2.6*k;vec3 av=col;av+=S(s+vec2(o.x,0.))+S(s-vec2(o.x,0.))+S(s+vec2(0.,o.y))+S(s-vec2(0.,o.y));av+=S(s+o)+S(s-o)+S(s+vec2(o.x,-o.y))+S(s+vec2(-o.x,o.y));av/=9.;vec2 q2=px*3.4*k;float gx=Lu(S(s+vec2(q2.x,0.))+S(s+vec2(q2.x,q2.y))+S(s+vec2(q2.x,-q2.y)))-Lu(S(s-vec2(q2.x,0.))+S(s-vec2(q2.x,q2.y))+S(s-vec2(q2.x,-q2.y)));float gy=Lu(S(s+vec2(0.,q2.y))+S(s+vec2(q2.x,q2.y))+S(s+vec2(-q2.x,q2.y)))-Lu(S(s-vec2(0.,q2.y))+S(s-vec2(q2.x,q2.y))+S(s-vec2(-q2.x,q2.y)));float ed=smoothstep(.22,.38,sqrt(gx*gx+gy*gy));float l=max(Lu(av),.001);float ql=(floor(l*4.+.35)+.15)/4.;vec3 fl=clamp(av*(ql/l),0.,1.);float l2=Lu(fl);fl=clamp(mix(vec3(l2),fl,1.25),0.,1.);fl=mix(fl,vec3(1.),.08);col=mix(fl,vec3(.05,.05,.07),ed);}gl_FragColor=vec4(col,1.);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D tex;uniform vec2 c,px,rr,mm;uniform float asp,toon;varying vec2 uv;vec3 S(vec2 p){return texture2D(tex,p).rgb;}float Lu(vec3 c){return dot(c,vec3(.299,.587,.114));}void main(){vec2 d=uv-c;d.x*=asp;float t=length(d/max(rr,vec2(1e-5)));vec2 s=uv;float k=1.;if(t<1.){vec2 kk=mix(1./mm,vec2(1.),t*t*t);k=min(kk.x,kk.y);vec2 dd=d*kk;dd.x/=asp;s=c+dd;}vec3 col=S(s);if(toon>.5){vec2 o=px*2.6*k;vec3 av=col;av+=S(s+vec2(o.x,0.))+S(s-vec2(o.x,0.))+S(s+vec2(0.,o.y))+S(s-vec2(0.,o.y));av+=S(s+o)+S(s-o)+S(s+vec2(o.x,-o.y))+S(s+vec2(-o.x,o.y));av/=9.;vec2 q2=px*3.4*k;float gx=Lu(S(s+vec2(q2.x,0.))+S(s+vec2(q2.x,q2.y))+S(s+vec2(q2.x,-q2.y)))-Lu(S(s-vec2(q2.x,0.))+S(s-vec2(q2.x,q2.y))+S(s-vec2(q2.x,-q2.y)));float gy=Lu(S(s+vec2(0.,q2.y))+S(s+vec2(q2.x,q2.y))+S(s+vec2(-q2.x,q2.y)))-Lu(S(s-vec2(0.,q2.y))+S(s-vec2(q2.x,q2.y))+S(s-vec2(-q2.x,q2.y)));float ed=smoothstep(.22,.38,sqrt(gx*gx+gy*gy));float l=max(Lu(av),.001);float ql=(floor(l*4.+.35)+.15)/4.;vec3 fl=clamp(av*(ql/l),0.,1.);float l2=Lu(fl);fl=clamp(mix(vec3(l2),fl,1.25),0.,1.);fl=mix(fl,vec3(1.),.08);col=mix(fl,vec3(.05,.05,.07),ed);}gl_FragColor=vec4(col,1.);}'));
   gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0;gl.useProgram(pr);
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
   const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
   for(const [k,v] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-  for(const n of['c','r','asp','m','px','toon'])gU[n]=gl.getUniformLocation(pr,n);
+  for(const n of['c','rr','asp','mm','px','toon'])gU[n]=gl.getUniformLocation(pr,n);
 }catch(e){gl=null}
 function warpedSource(){
   const vw=video.videoWidth,vh=video.videoHeight;
   if(!gl||(!toon&&!(bigMouth&&warp.on)))return video;
   if(gc.width!==vw||gc.height!==vh){gc.width=vw;gc.height=vh;gl.viewport(0,0,vw,vh)}
   try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video)}catch(e){return video}
-  gl.uniform2f(gU.c,warp.cx,warp.cy);gl.uniform1f(gU.r,warp.r);gl.uniform1f(gU.asp,vw/vh);gl.uniform1f(gU.m,bigMouth&&warp.on?3:1);gl.uniform2f(gU.px,1/vw,1/vh);gl.uniform1f(gU.toon,toon?1:0);
+  gl.uniform2f(gU.c,warp.cx,warp.cy);gl.uniform2f(gU.rr,warp.rx,warp.ry);gl.uniform1f(gU.asp,vw/vh);{const on=bigMouth&&warp.on;gl.uniform2f(gU.mm,on?MAGX:1,on?MAGY:1)}gl.uniform2f(gU.px,1/vw,1/vh);gl.uniform1f(gU.toon,toon?1:0);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return gc;
 }
@@ -480,7 +482,7 @@ function draw(){
     if(cam&&shownFat>.5){const k=shownFat/MAX;ctx.fillStyle='rgba(255,170,170,'+(k*.35)+')';for(const sd of[-1,1]){ctx.beginPath();ctx.ellipse(face.x+sd*face.w*.42,face.my-face.w*.05,face.w*.12*k+4,face.w*.18*k+4,0,0,7);ctx.fill()}}
     // 嘴巴目標圈
     ctx.lineWidth=4;ctx.strokeStyle=isOpen?'#57cc99':'#ffffffaa';ctx.setLineDash(isOpen?[]:[8,6]);
-    ctx.beginPath();ctx.arc(face.mx,face.my,Math.max(face.mw*(bigMouth&&gl?1.4:.9),face.w*.3,44),0,7);ctx.stroke();ctx.setLineDash([]);
+    {const[rx,ry]=mouthR();ctx.beginPath();ctx.ellipse(face.mx,face.my,rx,ry,face.roll||0,0,7)}ctx.stroke();ctx.setLineDash([]);
   }
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.globalAlpha=1;ctx.fillStyle='#ffffffd9';ctx.beginPath();ctx.arc(0,0,it.size*.55,0,7);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#14213d40';ctx.stroke();const fim=it.fi>=0&&IMG.food[it.fi];if(fim&&fim.naturalWidth){const s=it.size*.95/Math.max(fim.naturalWidth,fim.naturalHeight);ctx.drawImage(fim,-fim.naturalWidth*s/2,-fim.naturalHeight*s/2,fim.naturalWidth*s,fim.naturalHeight*s)}else{ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillStyle='#000';ctx.fillText(it.e,0,0)}ctx.restore()}
@@ -499,12 +501,15 @@ const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
 // 依大嘴特效把原始點推到放大後的位置（著色器的反向）
+const MAGX=3.6,MAGY=2.4;
 function fwd(p){
-  const m=bigMouth&&gl&&warp.on?3:1;if(m===1)return p;
-  const asp=video.videoWidth/video.videoHeight,dx=(p.x-warp.cx)*asp,dy=p.y-warp.cy,d=Math.hypot(dx,dy),r=warp.r;
-  if(d>=r||d<1e-6)return p;
-  let lo=d,hi=r;for(let i=0;i<22;i++){const D=(lo+hi)/2,t=D/r,v=D*(1/m+(1-1/m)*t*t*t);if(v<d)lo=D;else hi=D}
-  const sc=(lo+hi)/2/d;return{x:warp.cx+dx*sc/asp,y:warp.cy+dy*sc};
+  if(!(bigMouth&&gl&&warp.on))return p;
+  const asp=video.videoWidth/video.videoHeight,dx=(p.x-warp.cx)*asp,dy=p.y-warp.cy,rx=warp.rx,ry=warp.ry;
+  if(Math.hypot(dx/rx,dy/ry)>=1)return p;
+  const g=(X,Y)=>{const t=Math.min(1,Math.hypot(X/rx,Y/ry)),t3=t*t*t;return[X*(1/MAGX+(1-1/MAGX)*t3),Y*(1/MAGY+(1-1/MAGY)*t3)]};
+  let X=dx,Y=dy;
+  for(let i=0;i<40;i++){const[gx,gy]=g(X,Y);X+=(dx-gx)*1.6;Y+=(dy-gy)*1.4;const t=Math.hypot(X/rx,Y/ry);if(t>1){X/=t;Y/=t}}
+  return{x:warp.cx+X/asp,y:warp.cy+Y};
 }
 function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight;return{x:map.Sx-(p.x*vw-map.cx)*map.k,y:map.Sy+(p.y*vh-map.cy)*map.k}}
 function detect(){
@@ -522,7 +527,7 @@ function detect(){
       const L2=(k,v)=>face[k]+=(v-face[k])*s;
       L2('w',w);L2('x',nose.x);L2('y',nose.y);
       face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
-      {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;warp.r=1.75*Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.on=true}
+      {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;{const mwv=Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.rx=mwv*2.3;warp.ry=mwv*1.45};warp.on=true}
       {const pts=OVAL.map(i=>mapPt(fwd(L[i])));const wc=mapPt(fwd(L[152]));L2('chin',wc.y);const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}))}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
