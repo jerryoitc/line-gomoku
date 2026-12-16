@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162256';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162259';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -424,6 +424,7 @@ function drawHead(){
   const T=face.top,rot=face.roll||0;
   ctx.save();ctx.translate(T.x,T.y);ctx.rotate(rot);
   const h=C.hat;
+  if(!['dogears','catears'].includes(h)){ctx.translate(0,-fw*.16);ctx.scale(.82,.82)}
   if(h==='cap'){blob(0,fw*.05,fw*.5,fw*.32,C.top);ctx.fillStyle=C.top;ctx.fillRect(-fw*.52,fw*.02,fw*1.04,fw*.1);blob(fw*.15,fw*.1,fw*.35,fw*.06,C.btc||'#1d3557')}
   if(h==='beanie'){blob(0,fw*.05,fw*.5,fw*.36,'#e76f51');ctx.fillStyle='#f4a261';ctx.fillRect(-fw*.52,0,fw*1.04,fw*.12);blob(0,-fw*.33,fw*.1,fw*.1,'#fff')}
   if(h==='bow'){poly([[fw*.15,-fw*.02],[fw*.45,-fw*.18],[fw*.45,fw*.14]],'#ff4d6d');poly([[fw*.15,-fw*.02],[-fw*.12,-fw*.18],[-fw*.12,fw*.14]],'#ff4d6d');blob(fw*.15,-fw*.02,fw*.06,fw*.06,'#ff8fa3')}
@@ -514,7 +515,7 @@ function detect(){
       L2('w',w);L2('x',nose.x);L2('y',nose.y);L2('chin',ch.y);
       face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
       {const pts=OVAL.map(i=>mapPt(L[i]));const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}))}
-      {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;warp.r=2.6*Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.on=true}
+      {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;warp.r=1.75*Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.on=true}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
       {const t=mapPt(L[10]),e1=mapPt(L[33]),e2=mapPt(L[263]);const[el,er]=e1.x<e2.x?[e1,e2]:[e2,e1];face.top=t;face.el=el;face.er=er;face.nose=nose;face.roll=Math.atan2(er.y-el.y,er.x-el.x)}
