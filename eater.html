@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162308';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162310';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -40,14 +40,14 @@ button:disabled{opacity:.7}
 <div class="corner r"><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
 <div class="top">
   <div class="fat"><small><span>胖胖度</span><span id="fatTxt">0 / 12</span></small><div class="bar"><i id="fatBar"></i></div></div>
-  <div id="time">0.0</div>
+  <div id="time">0.0</div><small id="ver" style="position:fixed;left:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none"></small>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
 <button id="go">開始</button>
 
 <script type="module">
 {
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);try{$('ver').textContent='v'+VER}catch(e){}
 const cv=$('cv'),ctx=cv.getContext('2d'),video=$('video');
 let CW=0,CH=0;
 function fit(){const d=devicePixelRatio||1;CW=innerWidth;CH=innerHeight;cv.width=CW*d;cv.height=CH*d;ctx.setTransform(d,0,0,d,0,0)}
@@ -480,7 +480,7 @@ function draw(){
     drawBody();
     if(!cam)drawCartoonHead();else drawFace();
     drawHead();
-    if(cam&&shownFat>.5){const k=shownFat/MAX;ctx.fillStyle='rgba(255,170,170,'+(k*.35)+')';for(const sd of[-1,1]){ctx.beginPath();ctx.ellipse(face.x+sd*face.w*.42,face.my-face.w*.05,face.w*.12*k+4,face.w*.18*k+4,0,0,7);ctx.fill()}}
+
     // 嘴巴目標圈
     ctx.lineWidth=4;ctx.strokeStyle=isOpen?'#57cc99':'#ffffffaa';ctx.setLineDash(isOpen?[]:[8,6]);
     {const[rx,ry]=mouthR();ctx.beginPath();ctx.ellipse(face.mx,face.my,rx,ry,face.roll||0,0,7)}ctx.stroke();ctx.setLineDash([]);
@@ -538,7 +538,7 @@ function detect(){
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
       magS+=(magFor(face.open)-magS)*.5;MAGX=magS;MAGY=1+(magS-1)*.7;
       {const on=bigMouth&&gl&&MAGX>1.08,gap=Math.hypot(up.x-lo.x,up.y-lo.y),w0=face.mw*.5,h0=Math.max(face.mw*.22,gap*.5+face.mw*.14);
-       const tx=on?w0*MAGX*1.02+6:0,ty=on?h0*MAGY*1.02+6:0,E=face.mE||(face.mE={rx:0,ry:0});E.rx+=(tx-E.rx)*.5;E.ry+=(ty-E.ry)*.5;
+       const wpx=warp.rx*video.videoHeight*map.k,hpx=warp.ry*video.videoHeight*map.k,tx=on?Math.min(wpx,w0*MAGX*1.1+8):0,ty=on?Math.min(hpx,h0*MAGY*1.1+8):0,E=face.mE||(face.mE={rx:0,ry:0});E.rx+=(tx-E.rx)*.5;E.ry+=(ty-E.ry)*.5;
        L2('chin',Math.max(ch.y,face.my+E.ry*.92))}
       {const t=mapPt(L[10]),e1=mapPt(L[33]),e2=mapPt(L[263]);const[el,er]=e1.x<e2.x?[e1,e2]:[e2,e1];face.top=t;face.el=el;face.er=er;face.nose=nose;face.roll=Math.atan2(er.y-el.y,er.x-el.x)}
       face.ok=true;face.seen=performance.now();
