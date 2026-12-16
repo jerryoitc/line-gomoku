@@ -21,7 +21,8 @@ video{display:none}
 .bot{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px}
 button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius:14px;min-height:52px;padding:0 16px;background:#fff;color:#14213d;display:grid;place-items:center;text-decoration:none}
 #go{flex:1;background:#e63946;color:#fff}
-#mute,#home{width:52px;padding:0}
+#mute,#home,#zoom{width:52px;padding:0}
+#zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
 </head>
@@ -33,7 +34,7 @@ button:disabled{opacity:.7}
   <div id="time">0.0</div>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
-<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始（開啟鏡頭）</button><button id="mute" aria-label="音效">🔊</button></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始（開啟鏡頭）</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="mute" aria-label="音效">🔊</button></div>
 
 <script type="module">
 {
@@ -48,6 +49,8 @@ const FOODS=['🍔','🍕','🍩','🍎','🍌','🍗','🍣','🍦','🍪','�
 const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
+const ZOOMS=[1,.8,.65,.5];let zi=2;try{const v=+localStorage.getItem('eaterZoom');if(v>=0&&v<4)zi=v}catch(e){}
+function geo(){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.3:(CH-dh)/2}}
 let ac=null,muted=false;
 try{muted=localStorage.getItem('eaterMute')==='1'}catch(e){}
 function unlock(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
@@ -67,6 +70,8 @@ const sfx={
   win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,f,.14,'triangle',.15,i*.12))
 };
 function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';try{localStorage.setItem('eaterMute',m?'1':'0')}catch(e){}}
+function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}showZoom();
+$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
 
 // ---- 遊戲狀態 ----
@@ -156,8 +161,9 @@ function loop(now){
 
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
-  const s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;
-  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(video,(CW-dw)/2,(CH-dh)/2,dw,dh);ctx.restore();
+  const {dw,dh,ox,oy}=geo();
+  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(video,ox,oy,dw,dh);ctx.restore();
+  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(ox,oy,dw,dh);
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 function drawBody(){
@@ -192,8 +198,8 @@ function drawCartoonHead(){
   ctx.fillStyle='#6a040f';ctx.beginPath();ctx.ellipse(face.mx,face.my,w*.16,w*(.02+face.open*.14),0,0,7);ctx.fill();
 }
 function draw(){
-  if(cam&&video.videoWidth){drawVideo()}
-  else{const g=ctx.createLinearGradient(0,0,0,CH);g.addColorStop(0,'#ffd166');g.addColorStop(1,'#f4a261');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH)}
+  {const g=ctx.createLinearGradient(0,0,0,CH);g.addColorStop(0,'#ffd166');g.addColorStop(1,'#f4a261');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH)}
+  if(cam&&video.videoWidth)drawVideo();
   if(face.ok){
     drawBody();
     if(!cam)drawCartoonHead();
@@ -217,7 +223,7 @@ requestAnimationFrame(loop);
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
-function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;return{x:(CW-dw)/2+(1-p.x)*dw,y:(CH-dh)/2+p.y*dh}}
+function mapPt(p){const {dw,dh,ox,oy}=geo();return{x:ox+(1-p.x)*dw,y:oy+p.y*dh}}
 function detect(){
   if(video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
