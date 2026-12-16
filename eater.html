@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162315';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162318';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -234,6 +234,23 @@ function drawBg(){
     g.fillStyle='rgba(0,0,0,.08)';g.beginPath();g.ellipse(CW/2,CH-10,CW*.35,12,0,0,7);g.fill();
   }
   ctx.drawImage(bgCache,0,0,CW,CH);
+}
+// 從嘴巴噴出的嘔吐物
+function drawVomit(){
+  const t=performance.now()/1000,p=Math.min(1,(1.6-sick)/.25),fade=Math.min(1,sick/.4),x=face.mx,y=face.my,fw=face.w;
+  const mw=Math.max(face.mw*(face.mE&&face.mE.rx>4?1.4:.9),fw*.2),len=fw*1.6*p;
+  ctx.save();ctx.globalAlpha=fade;ctx.lineJoin='round';
+  const wav=(i)=>Math.sin(t*14+i)*fw*.04;
+  ctx.beginPath();ctx.moveTo(x-mw*.45,y);
+  for(let i=0;i<=8;i++){const f=i/8;ctx.lineTo(x-mw*.45-f*fw*.35+wav(i),y+f*len)}
+  for(let i=0;i<=6;i++){const a=Math.PI-i/6*Math.PI;ctx.lineTo(x+Math.cos(a)*(mw*.45+fw*.35)+wav(i+9)*.5,y+len+Math.sin(a)*fw*.12)}
+  for(let i=8;i>=0;i--){const f=i/8;ctx.lineTo(x+mw*.45+f*fw*.35+wav(i+3),y+f*len)}
+  ctx.closePath();ctx.fillStyle='#a7c957';ctx.fill();ctx.strokeStyle='#1a1a1a';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#6a994e';for(let i=0;i<7;i++){const f=((t*1.8+i/7)%1);ctx.beginPath();ctx.ellipse(x+Math.sin(i*2.3)*mw*.35*(1+f),y+f*len,fw*.04,fw*.03,i,0,7);ctx.fill()}
+  ctx.fillStyle='#f2e8cf';for(let i=0;i<5;i++){const f=((t*1.4+i/5+.3)%1);ctx.beginPath();ctx.arc(x+Math.cos(i*1.7)*mw*.3*(1+f),y+f*len,fw*.025,0,7);ctx.fill()}
+  ctx.font='900 '+(fw*.22|0)+'px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#1a1a1a';ctx.lineWidth=6;
+  const tx=x+fw*.62,ty=y-fw*.15+Math.sin(t*10)*4;ctx.strokeText('嘔～',tx,ty);ctx.fillText('嘔～',tx,ty);
+  ctx.restore();
 }
 function drawFace(){
   const P=face.poly,vw=video.videoWidth,vh=video.videoHeight;if(!P||!vw)return;
@@ -492,7 +509,7 @@ function draw(){
   ctx.globalAlpha=1;
   for(const t of texts){ctx.globalAlpha=Math.min(1,t.l*2);ctx.font=t.big?'120px sans-serif':'900 28px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;if(!t.big)ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y)}
   ctx.globalAlpha=1;
-  if(sick>0&&face.ok){ctx.font='64px sans-serif';ctx.fillText('🤮',face.x+face.w*.55,face.y-face.w*.5)}
+  if(sick>0&&face.ok)drawVomit();
   if(0){const t='臉超出鏡頭了，手機拿遠一點';ctx.font='900 20px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText(t,CW/2,CH*.16);ctx.fillText(t,CW/2,CH*.16)}
   if(cam&&!face.ok&&state!=='win'){ctx.font='900 22px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText('請把臉對準鏡頭',CW/2,CH*.55);ctx.fillText('請把臉對準鏡頭',CW/2,CH*.55)}
 }
