@@ -26,7 +26,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162202';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162204';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -36,7 +36,7 @@ button:disabled{opacity:.7}
   <div id="time">0.0</div>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
-<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="dice" aria-label="換裝">🎲</button><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="dice" aria-label="換裝">🎲</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
 
 <script type="module">
 {
@@ -52,7 +52,7 @@ const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
 let bigMouth=true;try{bigMouth=localStorage.getItem('eaterBig')!=='0'}catch(e){}
-const ZOOMS=[1,.8,.65,.5,.4,.3,.22];let zi=3;try{const r=localStorage.getItem('eaterZoom2');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
+const ZOOMS=[1,.85,.7,.55,.45,.35];let zi=2;try{const r=localStorage.getItem('eaterZoom3');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
 const GAIN=2.1;let skin='#e0ac8a',edge=0;const sk=document.createElement('canvas');sk.width=sk.height=8;const skx=sk.getContext('2d',{willReadFrequently:true});
 function scl(){return Math.max(CW/video.videoWidth,CH/video.videoHeight)*ZOOMS[zi]}
 function anchor(){
@@ -84,7 +84,7 @@ $('dice').onclick=()=>{unlock();newCostume()};
 function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
 $('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
 function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}
-if(0)$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom2',zi)}catch(e){}};
+showZoom();$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom3',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
 
 // ---- 遊戲狀態 ----
@@ -200,10 +200,13 @@ function warpedSource(){
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return gc;
 }
+const bgc=document.createElement('canvas');bgc.width=48;bgc.height=64;const bgx=bgc.getContext('2d');
+function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=c*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.25:(CH-dh)/2,c}}
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
-  const s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;
-  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),(CW-dw)/2,(CH-dh)/2,dw,dh);ctx.restore();
+  const g=vgeo(),src=warpedSource();
+  if(ZOOMS[zi]<1){const cw=vw*g.c,ch=vh*g.c;bgx.drawImage(video,0,0,48,64);ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.imageSmoothingEnabled=true;ctx.drawImage(bgc,(CW-cw)/2,(CH-ch)/2,cw,ch);ctx.restore();ctx.fillStyle='#ffffff40';ctx.fillRect(0,0,CW,CH)}
+  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(src,CW-g.ox-g.dw,g.oy,g.dw,g.dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 let jig=0,growl=0;
@@ -393,7 +396,7 @@ requestAnimationFrame(loop);
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
-function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;return{x:(CW-dw)/2+(1-p.x)*dw,y:(CH-dh)/2+p.y*dh}}
+function mapPt(p){const g=vgeo();return{x:g.ox+(1-p.x)*g.dw,y:g.oy+p.y*g.dh}}
 function detect(){
   if(video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
