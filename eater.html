@@ -35,7 +35,7 @@ button:disabled{opacity:.7}
   <div id="time">0.0</div>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
-<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始（開啟鏡頭）</button><button id="big" aria-label="大嘴特效">👄</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="mute" aria-label="音效">🔊</button></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="big" aria-label="大嘴特效">👄</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="mute" aria-label="音效">🔊</button></div>
 
 <script type="module">
 {
@@ -83,6 +83,7 @@ let state='ready',fat=0,shownFat=0,level=1,tStart=0,elapsed=0,spawnT=0,items=[],
 const face={ok:false,x:0,y:0,w:0,mx:0,my:0,mw:0,chin:0,open:0,seen:0};
 let isOpen=false,manualOpen=false;
 const OPEN=.32,CLOSE=.14;
+const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
 
 function msg(a,b){const m=$('msg');if(!a){m.style.display='none';return}m.style.display='block';m.innerHTML='';const x=document.createElement('b');x.textContent=a;const y=document.createElement('span');y.textContent=b;m.append(x,y)}
 function setFat(v){fat=Math.max(0,Math.min(MAX,v));$('fatTxt').textContent=fat+' / '+MAX;$('fatBar').style.width=(fat/MAX*100)+'%'}
@@ -191,8 +192,10 @@ function warpedSource(){
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
   const {dw,dh,ox,oy}=geo();
-  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),ox,oy,dw,dh);ctx.restore();
-  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(ox,oy,dw,dh);
+  const P=face.poly;if(!P||!face.ok)return;
+  const path=()=>{ctx.beginPath();const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(i===0)ctx.moveTo(mx,my);else ctx.quadraticCurveTo(a.x,a.y,mx,my)}ctx.quadraticCurveTo(P[0].x,P[0].y,(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2);ctx.closePath()};
+  ctx.save();path();ctx.lineWidth=8;ctx.strokeStyle='#fff';ctx.stroke();ctx.clip();
+  ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),ox,oy,dw,dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 function drawBody(){
@@ -238,7 +241,7 @@ function draw(){
     ctx.beginPath();ctx.arc(face.mx,face.my,Math.max(face.mw*.75,face.w*.32,40),0,7);ctx.stroke();ctx.setLineDash([]);
   }
   ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillText(it.e,0,0);ctx.restore()}
+  for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.globalAlpha=1;ctx.fillStyle='#ffffffd9';ctx.beginPath();ctx.arc(0,0,it.size*.55,0,7);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#14213d40';ctx.stroke();ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillStyle='#000';ctx.fillText(it.e,0,0);ctx.restore()}
   for(const p of parts){ctx.globalAlpha=Math.min(1,p.l);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill()}
   ctx.globalAlpha=1;
   for(const t of texts){ctx.globalAlpha=Math.min(1,t.l*2);ctx.font=t.big?'120px sans-serif':'900 28px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;if(!t.big)ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y)}
@@ -263,7 +266,8 @@ function detect(){
       const s=face.ok?.5:1,w=Math.hypot(a.x-b.x,a.y-b.y);
       const L2=(k,v)=>face[k]+=(v-face[k])*s;
       L2('w',w);L2('x',nose.x);L2('y',nose.y);L2('chin',ch.y);
-      face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y)*(bigMouth&&gl?1.8:1);
+      face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
+      {const pts=OVAL.map(i=>mapPt(L[i]));const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.12:1.06)}))}
       {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;warp.r=1.8*Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.on=true}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
