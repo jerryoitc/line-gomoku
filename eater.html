@@ -15,7 +15,7 @@ video{display:none}
 .bar{height:12px;border-radius:9px;background:#e6ebf5;overflow:hidden;margin-top:3px}
 .bar i{display:block;height:100%;width:0;background:#f77f00;transition:width .25s}
 #time{background:#ffffffd9;border-radius:14px;padding:6px 12px;font-weight:900;font-size:22px;min-width:76px;text-align:center}
-#msg{position:fixed;left:0;right:0;top:26%;text-align:center;pointer-events:none;padding:0 20px}
+#msg{position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;padding:0 20px}
 #msg b{display:block;font-size:34px;font-weight:900;text-shadow:0 2px 0 #fff}
 #msg span{display:inline-block;margin-top:8px;font-size:16px;background:#ffffffe6;padding:6px 14px;border-radius:14px;line-height:1.5}
 .bot{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px}
@@ -26,7 +26,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162204';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162207';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -201,12 +201,19 @@ function warpedSource(){
   return gc;
 }
 const bgc=document.createElement('canvas');bgc.width=48;bgc.height=64;const bgx=bgc.getContext('2d');
-function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=Math.min(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.2:(CH-dh)/2,c}}
+function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=Math.min(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?Math.min(CH-dh,Math.max(0,(CH-dh)*.18)):(CH-dh)/2,c}}
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
   const g=vgeo(),src=warpedSource();
   if(g.dw<CW-1||g.dh<CH-1){const cw=vw*g.c,ch=vh*g.c;bgx.drawImage(video,0,0,48,64);ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.imageSmoothingEnabled=true;ctx.drawImage(bgc,(CW-cw)/2,(CH-ch)/2,cw,ch);ctx.restore();ctx.fillStyle='#ffffff40';ctx.fillRect(0,0,CW,CH)}
-  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(src,CW-g.ox-g.dw,g.oy,g.dw,g.dh);ctx.restore();
+  ctx.save();ctx.beginPath();ctx.roundRect(g.ox,g.oy,g.dw,g.dh,g.dw<CW-1?18:0);ctx.clip();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(src,CW-g.ox-g.dw,g.oy,g.dw,g.dh);ctx.restore();
+  const fy=g.oy+g.dh;
+  if(fy<CH-1){
+    const gr=ctx.createLinearGradient(0,fy-40,0,fy+10);gr.addColorStop(0,'rgba(201,162,126,0)');gr.addColorStop(1,'#c9a27e');ctx.fillStyle=gr;ctx.fillRect(0,fy-40,CW,50);
+    ctx.fillStyle='#c9a27e';ctx.fillRect(0,fy+10,CW,CH);
+    ctx.strokeStyle='#a47148';ctx.lineWidth=2;for(let y=fy+34;y<CH;y+=34){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(CW,y);ctx.stroke()}
+    for(let y=fy+10,r=0;y<CH;y+=34,r++)for(let x=(r%2)*60;x<CW;x+=120){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+24);ctx.stroke()}
+  }
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 let jig=0,growl=0;
