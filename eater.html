@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162310';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162313';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -481,9 +481,6 @@ function draw(){
     if(!cam)drawCartoonHead();else drawFace();
     drawHead();
 
-    // 嘴巴目標圈
-    ctx.lineWidth=4;ctx.strokeStyle=isOpen?'#57cc99':'#ffffffaa';ctx.setLineDash(isOpen?[]:[8,6]);
-    {const[rx,ry]=mouthR();ctx.beginPath();ctx.ellipse(face.mx,face.my,rx,ry,face.roll||0,0,7)}ctx.stroke();ctx.setLineDash([]);
   }
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.globalAlpha=1;ctx.fillStyle='#ffffffd9';ctx.beginPath();ctx.arc(0,0,it.size*.55,0,7);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#14213d40';ctx.stroke();const fim=it.fi>=0&&IMG.food[it.fi];if(fim&&fim.naturalWidth){const s=it.size*.95/Math.max(fim.naturalWidth,fim.naturalHeight);ctx.drawImage(fim,-fim.naturalWidth*s/2,-fim.naturalHeight*s/2,fim.naturalWidth*s,fim.naturalHeight*s)}else{ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillStyle='#000';ctx.fillText(it.e,0,0)}ctx.restore()}
