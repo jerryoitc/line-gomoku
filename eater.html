@@ -26,7 +26,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162150';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162152';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -52,8 +52,15 @@ const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
 let bigMouth=true;try{bigMouth=localStorage.getItem('eaterBig')!=='0'}catch(e){}
-const ZOOMS=[1,.8,.65,.5];let zi=2;try{const r=localStorage.getItem('eaterZoom');if(r!==null&&+r>=0&&+r<4)zi=+r}catch(e){}
-function geo(){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.3:(CH-dh)/2}}
+const ZOOMS=[1,.8,.65,.5,.4,.3,.22];let zi=3;try{const r=localStorage.getItem('eaterZoom2');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
+const GAIN=1.6;
+function scl(){return Math.max(CW/video.videoWidth,CH/video.videoHeight)*ZOOMS[zi]}
+function anchor(){
+  const fw=face.w||CW*.3;
+  let x=CW*(.5+((1-face.cxn)-.5)*GAIN),y=CH*(.42+(face.cyn-.5)*GAIN);
+  x=Math.max(fw*.5,Math.min(CW-fw*.5,x));
+  y=Math.min(CH-76-fw*2.6,y);y=Math.max(84+fw*.55,y);
+  return{x,y}}
 let ac=null,muted=false;
 try{muted=localStorage.getItem('eaterMute')==='1'}catch(e){}
 function unlock(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
@@ -76,7 +83,7 @@ function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';try{localStora
 function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
 $('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
 function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}showZoom();
-$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom',zi)}catch(e){}};
+$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom2',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
 
 // ---- 遊戲狀態 ----
@@ -192,11 +199,11 @@ function warpedSource(){
 }
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
-  const {dw,dh,ox,oy}=geo();
+  const s=scl(),dw=vw*s,dh=vh*s,oxs=face.Sx-(1-face.cxn)*dw,oy=face.Sy-face.cyn*dh;
   const P=face.poly;if(!P||!face.ok)return;
   const path=()=>{ctx.beginPath();const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(i===0)ctx.moveTo(mx,my);else ctx.quadraticCurveTo(a.x,a.y,mx,my)}ctx.quadraticCurveTo(P[0].x,P[0].y,(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2);ctx.closePath()};
   ctx.save();path();ctx.lineWidth=8;ctx.strokeStyle='#fff';ctx.stroke();ctx.clip();
-  ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),ox,oy,dw,dh);ctx.restore();
+  ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),CW-oxs-dw,oy,dw,dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 let jig=0,growl=0;
@@ -261,13 +268,14 @@ requestAnimationFrame(loop);
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
-function mapPt(p){const {dw,dh,ox,oy}=geo();return{x:ox+(1-p.x)*dw,y:oy+p.y*dh}}
+function mapPt(p){const s=scl();return{x:face.Sx-(p.x-face.cxn)*video.videoWidth*s,y:face.Sy+(p.y-face.cyn)*video.videoHeight*s}}
 function detect(){
   if(video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
     const r=lm.detectForVideo(video,performance.now());
     const L=r.faceLandmarks?.[0];
     if(L){
+      {const k=face.cxn==null?1:.5;face.cxn=(face.cxn??L[1].x)+(L[1].x-(face.cxn??L[1].x))*k;face.cyn=(face.cyn??L[1].y)+(L[1].y-(face.cyn??L[1].y))*k;const A=anchor();face.Sx=A.x;face.Sy=A.y}
       const a=mapPt(L[234]),b=mapPt(L[454]),ch=mapPt(L[152]),up=mapPt(L[13]),lo=mapPt(L[14]),ml=mapPt(L[61]),mr=mapPt(L[291]),nose=mapPt(L[1]);
       const s=face.ok?.5:1,w=Math.hypot(a.x-b.x,a.y-b.y);
       const L2=(k,v)=>face[k]+=(v-face[k])*s;
