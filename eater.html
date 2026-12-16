@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162305';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162308';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -233,10 +233,13 @@ function drawBg(){
 }
 function drawFace(){
   const P=face.poly,vw=video.videoWidth,vh=video.videoHeight;if(!P||!vw)return;
-  const path=()=>{ctx.beginPath();const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(i===0)ctx.moveTo(mx,my);else ctx.quadraticCurveTo(a.x,a.y,mx,my)}ctx.quadraticCurveTo(P[0].x,P[0].y,(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2);ctx.closePath()};
-  ctx.save();path();ctx.fillStyle=skin;ctx.fill();ctx.clip();
+  const E=face.mE,useE=E&&E.rx>4;
+  let area=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];area+=a.x*b.y-b.x*a.y}
+  const path=()=>{ctx.beginPath();const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(i===0)ctx.moveTo(mx,my);else ctx.quadraticCurveTo(a.x,a.y,mx,my)}ctx.quadraticCurveTo(P[0].x,P[0].y,(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2);ctx.closePath();
+    if(useE){const r=face.roll||0;ctx.moveTo(face.mx+Math.cos(r)*E.rx,face.my+Math.sin(r)*E.rx);ctx.ellipse(face.mx,face.my,E.rx,E.ry,r,0,Math.PI*2,area<0);ctx.closePath()}};
+  path();ctx.strokeStyle='#1a1a1a';ctx.lineWidth=8;ctx.lineJoin='round';ctx.stroke();
+  ctx.save();path();ctx.clip();ctx.fillStyle=skin;ctx.fillRect(0,0,CW,CH);
   ctx.translate(map.Sx+map.cx*map.k,map.Sy-map.cy*map.k);ctx.scale(-map.k,map.k);ctx.drawImage(warpedSource(),0,0,vw,vh);ctx.restore();
-  path();ctx.strokeStyle='#1a1a1a';ctx.lineWidth=4;ctx.stroke();
 }
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
@@ -461,7 +464,7 @@ function drawHead(){
   const N=face.nose,M={x:face.mx,y:face.my};
   if(C.fx==='mustache'&&N){const y=(N.y+M.y)/2-fw*.01;for(const sd of[-1,1])blob(M.x+sd*fw*.08,y,fw*.09,fw*.03,'#222',sd*.2)}
   if(C.fx==='whisker'&&N){ctx.strokeStyle=INK;ctx.lineWidth=2;for(const sd of[-1,1])for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(N.x+sd*fw*.12,N.y+fw*.04);ctx.lineTo(N.x+sd*fw*.42,N.y+fw*.04+i*fw*.07);ctx.stroke()}}
-  if(C.fx==='beard'||C.fx==='whitebeard'){const col=C.fx==='beard'?'#222':'#f8f9fa';poly([[M.x-fw*.18,M.y+fw*.1],[M.x+fw*.18,M.y+fw*.1],[M.x+fw*.05,face.chin+fw*.45],[M.x-fw*.05,face.chin+fw*.45]],col)}
+  if(C.fx==='beard'||C.fx==='whitebeard'){const col=C.fx==='beard'?'#222':'#f8f9fa';{const by=M.y+Math.max(fw*.1,(face.mE?face.mE.ry:0)+fw*.04);poly([[M.x-fw*.18,by],[M.x+fw*.18,by],[M.x+fw*.05,Math.max(face.chin,by)+fw*.4],[M.x-fw*.05,Math.max(face.chin,by)+fw*.4]],col)}}
   if(C.fx==='tongue'&&state==='run'&&Math.sin(performance.now()/250)>.6){ctx.strokeStyle='#d00000';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(M.x,M.y);ctx.lineTo(M.x,M.y+fw*.2);ctx.lineTo(M.x-fw*.04,M.y+fw*.26);ctx.moveTo(M.x,M.y+fw*.2);ctx.lineTo(M.x+fw*.04,M.y+fw*.26);ctx.stroke()}
 }
 function drawCartoonHead(){
@@ -528,10 +531,15 @@ function detect(){
       L2('w',w);L2('x',nose.x);L2('y',nose.y);
       face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
       {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;{const mwv=Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.rx=mwv*2.3;warp.ry=mwv*1.45};warp.on=true}
-      {const pts=OVAL.map(i=>mapPt(fwd(L[i])));const wc=mapPt(fwd(L[152]));L2('chin',wc.y);const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}))}
+      {const pts=OVAL.map(i=>mapPt(L[i]));const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;
+       const np=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}));
+       face.poly=face.poly&&face.poly.length===np.length?face.poly.map((q,i)=>({x:q.x+(np[i].x-q.x)*.5,y:q.y+(np[i].y-q.y)*.5})):np}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
       magS+=(magFor(face.open)-magS)*.5;MAGX=magS;MAGY=1+(magS-1)*.7;
+      {const on=bigMouth&&gl&&MAGX>1.08,gap=Math.hypot(up.x-lo.x,up.y-lo.y),w0=face.mw*.5,h0=Math.max(face.mw*.22,gap*.5+face.mw*.14);
+       const tx=on?w0*MAGX*1.02+6:0,ty=on?h0*MAGY*1.02+6:0,E=face.mE||(face.mE={rx:0,ry:0});E.rx+=(tx-E.rx)*.5;E.ry+=(ty-E.ry)*.5;
+       L2('chin',Math.max(ch.y,face.my+E.ry*.92))}
       {const t=mapPt(L[10]),e1=mapPt(L[33]),e2=mapPt(L[263]);const[el,er]=e1.x<e2.x?[e1,e2]:[e2,e1];face.top=t;face.el=el;face.er=er;face.nose=nose;face.roll=Math.atan2(er.y-el.y,er.x-el.x)}
       face.ok=true;face.seen=performance.now();
       {let mn=1,mx=0,my=0,mny=1;for(const i of OVAL){const q=L[i];mn=Math.min(mn,q.x);mx=Math.max(mx,q.x);mny=Math.min(mny,q.y);my=Math.max(my,q.y)}edge=(mn<.01||mx>.99||mny<.01||my>.99)?performance.now():edge}
