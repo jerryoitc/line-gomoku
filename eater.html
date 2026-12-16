@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612170659';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612170700';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 <script>
 if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){let q=Array.isArray(r)?(r[0]||0):(r||0);q=Math.max(0,Math.min(q,Math.abs(w)/2,Math.abs(h)/2));this.moveTo(x+q,y);this.arcTo(x+w,y,x+w,y+h,q);this.arcTo(x+w,y+h,x,y+h,q);this.arcTo(x,y+h,x,y,q);this.arcTo(x,y,x+w,y,q);this.closePath();return this};
 window.showErr=function(m){try{let d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:6px;right:6px;bottom:6px;z-index:99;background:#c00;color:#fff;font:12px/1.4 monospace;padding:6px;border-radius:8px;pointer-events:none;white-space:pre-wrap';document.body.appendChild(d)}d.textContent='錯誤（請截圖給開發者）：'+m}catch(e){}};
@@ -183,7 +183,7 @@ function loop(now){
 function loopBody(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   const lost=cam&&performance.now()-face.seen>700;if(!cam||lost)fallbackFace();
-  if(cam&&!(++vtick%20))$('ver').textContent='v'+VER+(lost?' · 找不到臉':' · 臉 ✓')+(IOS?' · CPU':'');
+  if(cam&&!(++vtick%20))$('ver').textContent='v'+VER+(lost?' · 找不到臉':' · 臉 ✓')+(' · '+curDel);
   // 咬合判定
   if(face.ok){if(!isOpen&&face.open>OPEN)isOpen=true;else if(isOpen&&face.open<CLOSE){isOpen=false;bite()}}
   if(state==='run'){
@@ -526,6 +526,7 @@ requestAnimationFrame(loop);
 
 // ---- 人臉偵測 ----
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+let makeLM=null,curDel='',detStart=0,gotFace=false,switching=false;
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
@@ -543,13 +544,21 @@ function fwd(p){
   return{x:warp.cx+X/asp,y:warp.cy+Y};
 }
 function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight;return{x:map.Sx-(p.x*vw-map.cx)*map.k,y:map.Sy+(p.y*vh-map.cy)*map.k}}
+function watchdog(found){
+  if(found){gotFace=true;return}
+  if(!gotFace&&curDel==='GPU'&&!switching&&performance.now()-detStart>4000){
+    switching=true;makeLM('CPU').then(n=>{try{lm.close()}catch(e){}lm=n;detStart=performance.now();switching=false}).catch(()=>{switching=false;curDel='CPU-fail'});
+  }
+}
 function detect(){
   requestAnimationFrame(detect);try{detectBody()}catch(e){showErr(e.message+' (detect)')}
 }
 function detectBody(){
   if(video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
+    if(switching)return;
     const r=lm.detectForVideo(video,performance.now());
+    watchdog(!!(r.faceLandmarks&&r.faceLandmarks[0]));
     const L=r.faceLandmarks?.[0];
     if(L){
       {const vw=video.videoWidth,vh=video.videoHeight,A=L[234],B=L[454],C=L[152];
@@ -587,10 +596,14 @@ $('go').onclick=async()=>{
   try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}
   try{
     g.textContent='載入模型中…';
-    const {FaceLandmarker,FilesetResolver}=await import(VISION+'/vision_bundle.mjs');
-    const fs=await FilesetResolver.forVisionTasks(VISION+'/wasm');
+    let mod=null,base=null;for(const b of['./vendor/tasks-vision',VISION]){try{mod=await import(b+'/vision_bundle.mjs');base=b;break}catch(e){console.warn(e)}}
+    if(!mod)throw new Error('無法載入臉部偵測程式，請確認網路');
+    const {FaceLandmarker,FilesetResolver}=mod;
+    const fs=await FilesetResolver.forVisionTasks(base+'/wasm');
     const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},outputFaceBlendshapes:true,runningMode:'VIDEO',numFaces:1});
-    if(IOS)lm=await FaceLandmarker.createFromOptions(fs,opt('CPU'));else try{lm=await FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,opt('CPU'))}
+    makeLM=async d=>{const x=await FaceLandmarker.createFromOptions(fs,opt(d));curDel=d;return x};
+    if(IOS)lm=await makeLM('CPU');else try{lm=await makeLM('GPU')}catch(e){lm=await makeLM('CPU')}
+    detStart=performance.now();gotFace=false;
     g.textContent='開啟鏡頭中…';
     video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}}});
     await video.play();

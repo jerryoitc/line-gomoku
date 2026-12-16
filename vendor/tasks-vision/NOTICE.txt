@@ -1,0 +1,2 @@
+MediaPipe Tasks Vision 0.10.14 (https://www.npmjs.com/package/@mediapipe/tasks-vision)
+Copyright Google LLC. Licensed under the Apache License, Version 2.0.
