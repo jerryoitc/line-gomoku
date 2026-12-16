@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>五子棋</title>
-<script>const VER='202612170700';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612170711';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#cdeac0;font-family:"Noto Sans TC",system-ui,sans-serif;color:#1a1a1a;-webkit-user-select:none;user-select:none}
@@ -21,6 +21,11 @@ h1{margin:0;font-size:26px;flex:1}
 #board{width:min(96vw,560px,calc(100dvh - 250px));aspect-ratio:1;touch-action:manipulation;border-radius:12px;box-shadow:0 6px 18px #0003;cursor:pointer}
 .bot{display:flex;gap:8px;margin-top:12px}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </head>
 <body>
 <div class="top"><a href="games.html" aria-label="主頁">🏠</a><h1>五子棋</h1></div>
