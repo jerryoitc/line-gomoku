@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>臉部小遊戲</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:#14213d;color:#fff;font-family:"Noto Sans TC",system-ui,sans-serif;padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+h1{margin:0 0 4px;font-size:38px;line-height:1.05;font-weight:900}
+p.sub{margin:0 0 22px;color:#c9d3ea}
+.list{display:grid;gap:14px;max-width:560px}
+a.card{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;text-decoration:none;color:#14213d;border-radius:22px;padding:14px;min-height:120px}
+a.card:focus-visible{outline:3px solid #ffb703;outline-offset:3px}
+.pic{width:96px;height:96px;border-radius:18px;display:grid;place-items:center;font-size:56px;background:#ffffff80}
+.card b{display:block;font-size:24px;font-weight:900}
+.card span{display:block;font-size:15px;margin-top:2px}
+.card em{display:inline-block;margin-top:8px;font-style:normal;font-size:13px;font-weight:700;background:#14213d;color:#fff;border-radius:99px;padding:3px 10px}
+.c1{background:#7fd3ff}.c2{background:#ffb703}.c3{background:#cdeac0}
+</style>
+</head>
+<body>
+<h1>臉部小遊戲</h1>
+<p class="sub">用眨眼、張嘴和聲音來玩，請用手機 Chrome 開。</p>
+<div class="list">
+  <a class="card c1" href="blink.html"><div class="pic">🐤</div><div><b>眨眼跳跳</b><span>眨眼讓小雞跳，看到坑洞大喊「啊～」填平。</span><em>眨眼＋聲音</em></div></a>
+  <a class="card c2" href="eater.html"><div class="pic">🍔</div><div><b>大胃王</b><span>張嘴咬住掉下來的食物吃到最胖。吃到炸彈、大便或蟲會吐光光。</span><em>張嘴咬合</em></div></a>
+  <a class="card c3" href="index.html"><div class="pic">⚫</div><div><b>五子棋對戰</b><span>傳連結給朋友，即時對戰。</span><em>點擊</em></div></a>
+</div>
+</body>
+</html>

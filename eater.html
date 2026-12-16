@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>大胃王</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#ffb703;font-family:"Noto Sans TC",system-ui,sans-serif;color:#14213d;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none}
+video{display:none}
+.top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:10px;align-items:center;pointer-events:none}
+.fat{flex:1;background:#ffffffd9;border-radius:14px;padding:6px 10px}
+.fat small{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+.bar{height:12px;border-radius:9px;background:#e6ebf5;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:0;background:#f77f00;transition:width .25s}
+#time{background:#ffffffd9;border-radius:14px;padding:6px 12px;font-weight:900;font-size:22px;min-width:76px;text-align:center}
+#msg{position:fixed;left:0;right:0;top:26%;text-align:center;pointer-events:none;padding:0 20px}
+#msg b{display:block;font-size:34px;font-weight:900;text-shadow:0 2px 0 #fff}
+#msg span{display:inline-block;margin-top:8px;font-size:16px;background:#ffffffe6;padding:6px 14px;border-radius:14px;line-height:1.5}
+.bot{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px}
+button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius:14px;min-height:52px;padding:0 16px;background:#fff;color:#14213d;display:grid;place-items:center;text-decoration:none}
+#go{flex:1;background:#e63946;color:#fff}
+#mute,#home{width:52px;padding:0}
+button:disabled{opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<video id="video" playsinline muted></video>
+<div class="top">
+  <div class="fat"><small><span>胖胖度</span><span id="fatTxt">0 / 12</span></small><div class="bar"><i id="fatBar"></i></div></div>
+  <div id="time">0.0</div>
+</div>
+<div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始（開啟鏡頭）</button><button id="mute" aria-label="音效">🔊</button></div>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),video=$('video');
+let CW=0,CH=0;
+function fit(){const d=devicePixelRatio||1;CW=innerWidth;CH=innerHeight;cv.width=CW*d;cv.height=CH*d;ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',fit);fit();
+
+const MAX=12;
+const FOODS=['🍔','🍕','🍩','🍎','🍌','🍗','🍣','🍦','🍪','🍓','🍙','🥟','🍉','🧁','🌭','🍰'];
+const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
+
+// ---- 音效 ----
+let ac=null,muted=false;
+try{muted=localStorage.getItem('eaterMute')==='1'}catch(e){}
+function unlock(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function tone(f1,f2,dur,type='square',vol=.12,delay=0){
+  if(!ac||muted)return;
+  const t0=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f1,t0);o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+  g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+  o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+dur+.02);
+}
+const sfx={
+  chomp:()=>tone(160,90,.08,'square',.12),
+  yum:()=>{tone(660,660,.07,'triangle',.13);tone(990,990,.12,'triangle',.13,.07)},
+  vomit:()=>{tone(220,70,.7,'sawtooth',.15);tone(140,50,.8,'square',.08,.1)},
+  boom:()=>{tone(120,30,.6,'sawtooth',.2);tone(80,25,.7,'square',.15,.05)},
+  start:()=>[523,659,784].forEach((f,i)=>tone(f,f,.1,'triangle',.14,i*.09)),
+  win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,f,.14,'triangle',.15,i*.12))
+};
+function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';try{localStorage.setItem('eaterMute',m?'1':'0')}catch(e){}}
+setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
+
+// ---- 遊戲狀態 ----
+let state='ready',fat=0,shownFat=0,level=1,tStart=0,elapsed=0,spawnT=0,items=[],parts=[],texts=[],sick=0,cam=false;
+const face={ok:false,x:0,y:0,w:0,mx:0,my:0,mw:0,chin:0,open:0,seen:0};
+let isOpen=false,manualOpen=false;
+const OPEN=.32,CLOSE=.14;
+
+function msg(a,b){const m=$('msg');if(!a){m.style.display='none';return}m.style.display='block';m.innerHTML='';const x=document.createElement('b');x.textContent=a;const y=document.createElement('span');y.textContent=b;m.append(x,y)}
+function setFat(v){fat=Math.max(0,Math.min(MAX,v));$('fatTxt').textContent=fat+' / '+MAX;$('fatBar').style.width=(fat/MAX*100)+'%'}
+
+function startGame(){
+  items=[];parts=[];texts=[];setFat(0);sick=0;spawnT=.5;tStart=performance.now();state='run';
+  msg();sfx.start();
+}
+function win(){
+  state='win';sfx.win();
+  for(let i=0;i<80;i++)parts.push({x:CW/2,y:CH*.35,vx:(Math.random()-.5)*600,vy:-Math.random()*600,l:2,c:['#e63946','#ffb703','#219ebc','#57cc99'][i%4],s:6});
+  let best=0;try{best=+localStorage.getItem('eaterBest'+level)||0}catch(e){}
+  const rec=!best||elapsed<best;if(rec){try{localStorage.setItem('eaterBest'+level,elapsed.toFixed(1))}catch(e){}}
+  msg('吃飽了！第 '+level+' 關過關','用時 '+elapsed.toFixed(1)+' 秒'+(rec?'（新紀錄）':'（紀錄 '+best+' 秒）'));
+  const g=$('go');g.disabled=false;g.style.display='';g.textContent='下一關';
+}
+
+function spawn(){
+  const badRate=Math.min(.55,.25+(level-1)*.07);
+  const bad=Math.random()<badRate;
+  const list=bad?BAD:FOODS;
+  const size=Math.max(46,Math.min(72,CW*.14));
+  items.push({x:size/2+Math.random()*(CW-size),y:-size,vy:CH*(.22+Math.random()*.12)*(1+(level-1)*.2),e:list[Math.floor(Math.random()*list.length)],bad,size,r:Math.random()*6,vr:(Math.random()-.5)*2});
+  spawnT=Math.max(.45,1-(level-1)*.1)*(.7+Math.random()*.6);
+}
+
+function bite(){
+  if(state!=='run'||sick>0)return;
+  sfx.chomp();
+  const R=Math.max(face.mw*.75,face.w*.32,40);
+  const hit=items.filter(it=>Math.hypot(it.x-face.mx,it.y-face.my)<R+it.size*.3);
+  if(!hit.length)return;
+  items=items.filter(it=>!hit.includes(it));
+  const bad=hit.find(it=>it.bad);
+  if(bad){
+    sick=1.6;
+    if(bad.e==='💣'){sfx.boom();texts.push({x:face.mx,y:face.my,t:'💥',l:1,big:1})}else sfx.vomit();
+    texts.push({x:face.mx,y:face.my-face.w*.6,t:'吐光光！',l:1.4});
+    for(let i=0;i<40+fat*6;i++)parts.push({x:face.mx,y:face.my,vx:(Math.random()-.5)*260,vy:Math.random()*-120,l:1.2+Math.random(),c:['#a7c957','#6a994e','#f2e8cf'][i%3],s:4+Math.random()*6});
+    setFat(0);
+  }else{
+    sfx.yum();
+    for(const it of hit){texts.push({x:it.x,y:it.y-20,t:'好吃！',l:.8});for(let i=0;i<10;i++)parts.push({x:face.mx,y:face.my,vx:(Math.random()-.5)*200,vy:-Math.random()*200,l:.5,c:'#f4a261',s:3})}
+    setFat(fat+hit.length);
+    if(fat>=MAX)win();
+  }
+}
+
+// ---- 手指模式（沒有鏡頭時）----
+cv.addEventListener('pointerdown',e=>{if(cam)return;unlock();face.x=e.clientX;manualOpen=true});
+cv.addEventListener('pointermove',e=>{if(cam)return;face.x=e.clientX});
+addEventListener('pointerup',()=>{if(!cam)manualOpen=false});
+function fallbackFace(){
+  const w=Math.min(CW*.42,190);
+  face.ok=true;face.w=w;if(!face.x)face.x=CW/2;face.x=Math.max(w/2,Math.min(CW-w/2,face.x));
+  face.y=CH*.5;face.chin=face.y+w*.55;face.mx=face.x;face.my=face.y+w*.25;face.mw=w*.35;
+  face.open+=((manualOpen?1:0)-face.open)*.4;
+}
+
+// ---- 迴圈 ----
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!cam)fallbackFace();
+  // 咬合判定
+  if(face.ok){if(!isOpen&&face.open>OPEN)isOpen=true;else if(isOpen&&face.open<CLOSE){isOpen=false;bite()}}
+  if(state==='run'){
+    elapsed=(now-tStart)/1000;$('time').textContent=elapsed.toFixed(1);
+    if(sick>0)sick-=dt;
+    spawnT-=dt;if(spawnT<=0)spawn();
+    items.forEach(it=>{it.y+=it.vy*dt;it.r+=it.vr*dt});
+    items=items.filter(it=>it.y<CH+80);
+  }
+  parts.forEach(p=>{p.vy+=600*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt});parts=parts.filter(p=>p.l>0);
+  texts.forEach(t=>{t.l-=dt;t.y-=30*dt});texts=texts.filter(t=>t.l>0);
+  shownFat+=(fat-shownFat)*Math.min(1,dt*4);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function drawVideo(){
+  const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
+  const s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;
+  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(video,(CW-dw)/2,(CH-dh)/2,dw,dh);ctx.restore();
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawBody(){
+  const fw=face.w,cx=face.x,k=shownFat/MAX,top=face.chin-fw*.02;
+  const bw=Math.min(fw*(1+k*1.5),CW*.96),bh=fw*(1.1+k*.35),cy=top+bh*.5;
+  // 腳
+  ctx.fillStyle='#264653';
+  rr(cx-bw*.3-fw*.12,cy+bh*.3,fw*.24,fw*.42,fw*.1);rr(cx+bw*.3-fw*.12,cy+bh*.3,fw*.24,fw*.42,fw*.1);
+  ctx.fillStyle='#14213d';
+  rr(cx-bw*.3-fw*.16,cy+bh*.3+fw*.36,fw*.32,fw*.14,fw*.07);rr(cx+bw*.3-fw*.16,cy+bh*.3+fw*.36,fw*.32,fw*.14,fw*.07);
+  // 脖子
+  ctx.fillStyle='#ffd6a5';rr(cx-fw*.14,face.chin-fw*.12,fw*.28,fw*.22,fw*.05);
+  // 身體
+  ctx.fillStyle='#e63946';ctx.beginPath();ctx.ellipse(cx,cy,bw/2,bh/2,0,0,7);ctx.fill();
+  ctx.fillStyle='#ffe5ec';ctx.beginPath();ctx.ellipse(cx,cy+bh*.1,bw*(.22+k*.12),bh*(.28+k*.06),0,0,7);ctx.fill();
+  ctx.fillStyle='#d6798a';ctx.beginPath();ctx.arc(cx,cy+bh*.12,fw*.025,0,7);ctx.fill();
+  // 手
+  const sw=Math.sin(performance.now()/300)*.15;
+  for(const sd of[-1,1]){
+    ctx.save();ctx.translate(cx+sd*bw*.47,cy-bh*.12);ctx.rotate(sd*(.9+sw));
+    ctx.fillStyle='#e63946';rr(-fw*.1,0,fw*.2,fw*.5,fw*.1);
+    ctx.fillStyle='#ffd6a5';ctx.beginPath();ctx.arc(0,fw*.52,fw*.11,0,7);ctx.fill();ctx.restore();
+  }
+  // 領口
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(cx,top+fw*.04,fw*.2,fw*.07,0,0,7);ctx.fill();
+}
+function drawCartoonHead(){
+  const w=face.w,x=face.x,y=face.y,k=shownFat/MAX;
+  ctx.fillStyle='#ffd6a5';ctx.beginPath();ctx.ellipse(x,y,w*(.5+k*.12),w*.55,0,0,7);ctx.fill();
+  ctx.fillStyle='#14213d';ctx.beginPath();ctx.arc(x-w*.17,y-w*.1,w*.05,0,7);ctx.arc(x+w*.17,y-w*.1,w*.05,0,7);ctx.fill();
+  ctx.fillStyle='#ff8fa3aa';ctx.beginPath();ctx.arc(x-w*.3,y+w*.1,w*.08,0,7);ctx.arc(x+w*.3,y+w*.1,w*.08,0,7);ctx.fill();
+  ctx.fillStyle='#6a040f';ctx.beginPath();ctx.ellipse(face.mx,face.my,w*.16,w*(.02+face.open*.14),0,0,7);ctx.fill();
+}
+function draw(){
+  if(cam&&video.videoWidth){drawVideo()}
+  else{const g=ctx.createLinearGradient(0,0,0,CH);g.addColorStop(0,'#ffd166');g.addColorStop(1,'#f4a261');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH)}
+  if(face.ok){
+    drawBody();
+    if(!cam)drawCartoonHead();
+    if(cam&&shownFat>.5){const k=shownFat/MAX;ctx.fillStyle='rgba(255,170,170,'+(k*.35)+')';for(const sd of[-1,1]){ctx.beginPath();ctx.ellipse(face.x+sd*face.w*.42,face.my-face.w*.05,face.w*.12*k+4,face.w*.18*k+4,0,0,7);ctx.fill()}}
+    // 嘴巴目標圈
+    ctx.lineWidth=4;ctx.strokeStyle=isOpen?'#57cc99':'#ffffffaa';ctx.setLineDash(isOpen?[]:[8,6]);
+    ctx.beginPath();ctx.arc(face.mx,face.my,Math.max(face.mw*.75,face.w*.32,40),0,7);ctx.stroke();ctx.setLineDash([]);
+  }
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillText(it.e,0,0);ctx.restore()}
+  for(const p of parts){ctx.globalAlpha=Math.min(1,p.l);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill()}
+  ctx.globalAlpha=1;
+  for(const t of texts){ctx.globalAlpha=Math.min(1,t.l*2);ctx.font=t.big?'120px sans-serif':'900 28px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;if(!t.big)ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y)}
+  ctx.globalAlpha=1;
+  if(sick>0&&face.ok){ctx.font='64px sans-serif';ctx.fillText('🤮',face.x+face.w*.55,face.y-face.w*.5)}
+  if(cam&&!face.ok&&state!=='win'){ctx.font='900 22px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText('請把臉對準鏡頭',CW/2,CH*.55);ctx.fillText('請把臉對準鏡頭',CW/2,CH*.55)}
+}
+requestAnimationFrame(loop);
+
+// ---- 人臉偵測 ----
+const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+let lm=null,lastVT=-1;
+function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;return{x:(CW-dw)/2+(1-p.x)*dw,y:(CH-dh)/2+p.y*dh}}
+function detect(){
+  if(video.readyState>=2&&video.currentTime!==lastVT){
+    lastVT=video.currentTime;
+    const r=lm.detectForVideo(video,performance.now());
+    const L=r.faceLandmarks?.[0];
+    if(L){
+      const a=mapPt(L[234]),b=mapPt(L[454]),ch=mapPt(L[152]),up=mapPt(L[13]),lo=mapPt(L[14]),ml=mapPt(L[61]),mr=mapPt(L[291]),nose=mapPt(L[1]);
+      const s=face.ok?.5:1,w=Math.hypot(a.x-b.x,a.y-b.y);
+      const L2=(k,v)=>face[k]+=(v-face[k])*s;
+      L2('w',w);L2('x',nose.x);L2('y',nose.y);L2('chin',ch.y);
+      face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
+      const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
+      face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
+      face.ok=true;face.seen=performance.now();
+    }else if(performance.now()-face.seen>600)face.ok=false;
+  }
+  requestAnimationFrame(detect);
+}
+
+$('go').onclick=async()=>{
+  const g=$('go');unlock();
+  if(state==='win'){level++;startGame();g.style.display='none';return}
+  if(cam||g.dataset.finger){startGame();g.style.display='none';return}
+  g.disabled=true;
+  try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}
+  try{
+    g.textContent='載入模型中…';
+    const {FaceLandmarker,FilesetResolver}=await import(VISION);
+    const fs=await FilesetResolver.forVisionTasks(VISION+'/wasm');
+    const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},outputFaceBlendshapes:true,runningMode:'VIDEO',numFaces:1});
+    try{lm=await FaceLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){lm=await FaceLandmarker.createFromOptions(fs,opt('CPU'))}
+    g.textContent='開啟鏡頭中…';
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:1280}}});
+    await video.play();
+    cam=true;face.ok=false;detect();
+    g.style.display='none';startGame();
+  }catch(e){
+    console.error(e);g.disabled=false;g.dataset.finger='1';g.textContent='用手指玩';
+    msg('鏡頭無法開啟',String(e.message||e).slice(0,50)+'。也可以用手指玩：左右拖曳移動，按住＝張嘴，放開＝咬');
+  }
+};
+}
+</script>
+</body>
+</html>
