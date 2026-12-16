@@ -29,7 +29,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162211';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162212';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -189,7 +189,7 @@ try{
   const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
   const pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,1.-(p.y+1.)*.5);gl_Position=vec4(p,0,1);}'));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D tex;uniform vec2 c,px;uniform float r,asp,m,toon;varying vec2 uv;vec3 S(vec2 p){return texture2D(tex,p).rgb;}float Lu(vec3 c){return dot(c,vec3(.299,.587,.114));}void main(){vec2 d=uv-c;d.x*=asp;float t=length(d)/max(r,1e-5);vec2 s=uv;float k=1.;if(t<1.){k=mix(1./m,1.,t*t*t);vec2 dd=d*k;dd.x/=asp;s=c+dd;}vec3 col=S(s);if(toon>.5){vec2 o=px*1.6*k;vec3 a=S(s+vec2(o.x,0.)),b=S(s-vec2(o.x,0.)),e=S(s+vec2(0.,o.y)),f=S(s-vec2(0.,o.y));vec3 g=S(s+o),h=S(s-o);vec3 av=(col*2.+a+b+e+f+g+h)/8.;float gx=Lu(a)-Lu(b),gy=Lu(e)-Lu(f);float ed=smoothstep(.07,.17,sqrt(gx*gx+gy*gy));float l=Lu(av);vec3 sa=clamp(mix(vec3(l),av,1.6),0.,1.);vec3 q=floor(sa*5.+.5)/5.;q=mix(q,sa,.25);col=mix(q,vec3(.1,.08,.14),ed*.9);}gl_FragColor=vec4(col,1.);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D tex;uniform vec2 c,px;uniform float r,asp,m,toon;varying vec2 uv;vec3 S(vec2 p){return texture2D(tex,p).rgb;}float Lu(vec3 c){return dot(c,vec3(.299,.587,.114));}void main(){vec2 d=uv-c;d.x*=asp;float t=length(d)/max(r,1e-5);vec2 s=uv;float k=1.;if(t<1.){k=mix(1./m,1.,t*t*t);vec2 dd=d*k;dd.x/=asp;s=c+dd;}vec3 col=S(s);if(toon>.5){vec2 o=px*2.6*k;vec3 av=col;av+=S(s+vec2(o.x,0.))+S(s-vec2(o.x,0.))+S(s+vec2(0.,o.y))+S(s-vec2(0.,o.y));av+=S(s+o)+S(s-o)+S(s+vec2(o.x,-o.y))+S(s+vec2(-o.x,o.y));av/=9.;vec2 q2=px*3.4*k;float gx=Lu(S(s+vec2(q2.x,0.))+S(s+vec2(q2.x,q2.y))+S(s+vec2(q2.x,-q2.y)))-Lu(S(s-vec2(q2.x,0.))+S(s-vec2(q2.x,q2.y))+S(s-vec2(q2.x,-q2.y)));float gy=Lu(S(s+vec2(0.,q2.y))+S(s+vec2(q2.x,q2.y))+S(s+vec2(-q2.x,q2.y)))-Lu(S(s-vec2(0.,q2.y))+S(s-vec2(q2.x,q2.y))+S(s-vec2(-q2.x,q2.y)));float ed=smoothstep(.22,.38,sqrt(gx*gx+gy*gy));float l=max(Lu(av),.001);float ql=(floor(l*4.+.35)+.15)/4.;vec3 fl=clamp(av*(ql/l),0.,1.);float l2=Lu(fl);fl=clamp(mix(vec3(l2),fl,1.25),0.,1.);fl=mix(fl,vec3(1.),.08);col=mix(fl,vec3(.05,.05,.07),ed);}gl_FragColor=vec4(col,1.);}'));
   gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0;gl.useProgram(pr);
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
