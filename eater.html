@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162313';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162315';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -107,7 +107,10 @@ const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,3
 function msg(a,b){const m=$('msg');if(!a){m.style.display='none';return}m.style.display='block';m.innerHTML='';const x=document.createElement('b');x.textContent=a;const y=document.createElement('span');y.textContent=b;m.append(x,y)}
 function setFat(v){fat=Math.max(0,Math.min(MAX,v));$('fatTxt').textContent=fat+' / '+MAX;$('fatBar').style.width=(fat/MAX*100)+'%'}
 
+let cosT=0;
+function poof(){if(!face.ok)return;for(let i=0;i<40;i++){const a=Math.random()*6.28,v=150+Math.random()*250;parts.push({x:face.x,y:face.chin+face.w*.6,vx:Math.cos(a)*v,vy:Math.sin(a)*v-150,l:.8,c:['#ffffff','#ffd60a','#ff8fab','#8ecae6'][i%4],s:5+Math.random()*5})}tone(500,1200,.25,'triangle',.12)}
 function startGame(){
+  cosT=performance.now();
   newCostume();
   items=[];parts=[];texts=[];setFat(0);sick=0;spawnT=.5;tStart=performance.now();state='run';
   msg();sfx.start();
@@ -174,7 +177,8 @@ function loop(now){
   // 咬合判定
   if(face.ok){if(!isOpen&&face.open>OPEN)isOpen=true;else if(isOpen&&face.open<CLOSE){isOpen=false;bite()}}
   if(state==='run'){
-    elapsed=(now-tStart)/1000;$('time').textContent=elapsed.toFixed(1);
+    elapsed=(now-tStart)/1000;
+    if(now-cosT>15000){cosT=now;poof();newCostume()}$('time').textContent=elapsed.toFixed(1);
     if(sick>0)sick-=dt;
     spawnT-=dt;if(spawnT<=0)spawn();
     items.forEach(it=>{const im=face.ok&&inMouth(it);if(im&&isOpen)it.seenOpen=performance.now();it.y+=it.vy*dt*(im&&isOpen?.3:1);it.r+=it.vr*dt});
