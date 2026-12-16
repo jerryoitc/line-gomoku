@@ -38,7 +38,7 @@ select{min-height:44px;border-radius:10px;border:1px solid #cfd6e6;background:#f
 <canvas id="cv"></canvas>
 <div class="top">
   <div class="cam"><div class="ring"><video id="video" playsinline muted></video></div><div class="meter"><i id="bar"></i><em id="mark"></em></div><div class="meter mic"><i id="mbar"></i><em id="mmark"></em></div></div>
-  <div id="hud"><span id="score">0</span><small>最高 <span id="best">0</span></small></div>
+  <div id="hud"><span id="score">0</span><small>最高 <span id="best">0</span> · v8</small></div>
 </div>
 <div id="msg"><b>眨眼跳跳</b><span>先按下方「開啟鏡頭」</span></div>
 <div id="panel">
@@ -120,7 +120,8 @@ function hAt(o,x){
   if(o.k==='house')return 70+40*(1-Math.abs(u-o.w/2)/(o.w/2));
   return o.h;
 }
-function groundAt(x){for(const h of holes)if(x>h.x+h.f+4&&x<h.x+h.w-4)return -1e9;return 0}
+function openAt(x){for(const h of holes)if(x>h.x+h.f&&x<h.x+h.w)return true;return false}
+function groundAt(x){const k=P.r*.6;return openAt(x-k)&&openAt(x+k)?-1e9:0}
 function support(){let m=groundAt(P.x);const hw=P.r*.7;for(const o of obs)for(const dx of[-hw,0,hw])m=Math.max(m,hAt(o,P.x+dx));return m}
 const TILE=24;let voiceT=0;
 let grounded=true,coins=[],birds=[],pops=[],holes=[],voice=false,keyA=false,micLv=0,mth=.15,fell=false;
