@@ -31,7 +31,7 @@ button,.corner a{font:inherit;font-weight:900;font-size:18px;border:0;border-rad
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162259';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162300';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -498,6 +498,14 @@ requestAnimationFrame(loop);
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
+// 依大嘴特效把原始點推到放大後的位置（著色器的反向）
+function fwd(p){
+  const m=bigMouth&&gl&&warp.on?3:1;if(m===1)return p;
+  const asp=video.videoWidth/video.videoHeight,dx=(p.x-warp.cx)*asp,dy=p.y-warp.cy,d=Math.hypot(dx,dy),r=warp.r;
+  if(d>=r||d<1e-6)return p;
+  let lo=d,hi=r;for(let i=0;i<22;i++){const D=(lo+hi)/2,t=D/r,v=D*(1/m+(1-1/m)*t*t*t);if(v<d)lo=D;else hi=D}
+  const sc=(lo+hi)/2/d;return{x:warp.cx+dx*sc/asp,y:warp.cy+dy*sc};
+}
 function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight;return{x:map.Sx-(p.x*vw-map.cx)*map.k,y:map.Sy+(p.y*vh-map.cy)*map.k}}
 function detect(){
   if(video.readyState>=2&&video.currentTime!==lastVT){
@@ -512,10 +520,10 @@ function detect(){
       const a=mapPt(L[234]),b=mapPt(L[454]),ch=mapPt(L[152]),up=mapPt(L[13]),lo=mapPt(L[14]),ml=mapPt(L[61]),mr=mapPt(L[291]),nose=mapPt(L[1]);
       const s=face.ok?.5:1,w=Math.hypot(a.x-b.x,a.y-b.y);
       const L2=(k,v)=>face[k]+=(v-face[k])*s;
-      L2('w',w);L2('x',nose.x);L2('y',nose.y);L2('chin',ch.y);
+      L2('w',w);L2('x',nose.x);L2('y',nose.y);
       face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
-      {const pts=OVAL.map(i=>mapPt(L[i]));const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}))}
       {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;warp.r=1.75*Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.on=true}
+      {const pts=OVAL.map(i=>mapPt(fwd(L[i])));const wc=mapPt(fwd(L[152]));L2('chin',wc.y);const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;face.poly=pts.map(p=>({x:cx+(p.x-cx)*1.08,y:cy+(p.y-cy)*(p.y>cy?1.06:1.22)}))}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
       {const t=mapPt(L[10]),e1=mapPt(L[33]),e2=mapPt(L[263]);const[el,er]=e1.x<e2.x?[e1,e2]:[e2,e1];face.top=t;face.el=el;face.er=er;face.nose=nose;face.roll=Math.atan2(er.y-el.y,er.x-el.x)}
