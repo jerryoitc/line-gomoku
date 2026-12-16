@@ -21,7 +21,8 @@ video{display:none}
 .bot{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px}
 button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius:14px;min-height:52px;padding:0 16px;background:#fff;color:#14213d;display:grid;place-items:center;text-decoration:none}
 #go{flex:1;background:#e63946;color:#fff}
-#mute,#home,#zoom{width:52px;padding:0}
+#mute,#home,#zoom,#big{width:52px;padding:0}
+#big.off{opacity:.45}
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
@@ -34,7 +35,7 @@ button:disabled{opacity:.7}
   <div id="time">0.0</div>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
-<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始（開啟鏡頭）</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="mute" aria-label="音效">🔊</button></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始（開啟鏡頭）</button><button id="big" aria-label="大嘴特效">👄</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="mute" aria-label="音效">🔊</button></div>
 
 <script type="module">
 {
@@ -49,6 +50,7 @@ const FOODS=['🍔','🍕','🍩','🍎','🍌','🍗','🍣','🍦','🍪','�
 const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
+let bigMouth=true;try{bigMouth=localStorage.getItem('eaterBig')!=='0'}catch(e){}
 const ZOOMS=[1,.8,.65,.5];let zi=2;try{const r=localStorage.getItem('eaterZoom');if(r!==null&&+r>=0&&+r<4)zi=+r}catch(e){}
 function geo(){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.3:(CH-dh)/2}}
 let ac=null,muted=false;
@@ -70,6 +72,8 @@ const sfx={
   win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,f,.14,'triangle',.15,i*.12))
 };
 function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';try{localStorage.setItem('eaterMute',m?'1':'0')}catch(e){}}
+function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
+$('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
 function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}showZoom();
 $('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
@@ -159,10 +163,35 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
+// ---- 大嘴特效（WebGL 局部放大）----
+const warp={on:false,cx:.5,cy:.5,r:0};
+const gc=document.createElement('canvas');let gl=null,gU={};
+try{
+  gl=gc.getContext('webgl',{premultipliedAlpha:false});
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,1.-(p.y+1.)*.5);gl_Position=vec4(p,0,1);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D tex;uniform vec2 c;uniform float r,asp,m;varying vec2 uv;void main(){vec2 d=uv-c;d.x*=asp;float t=length(d)/max(r,1e-5);vec2 s=uv;if(t<1.){float k=mix(1./m,1.,t*t*t);vec2 dd=d*k;dd.x/=asp;s=c+dd;}gl_FragColor=texture2D(tex,s);}'));
+  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0;gl.useProgram(pr);
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+  for(const [k,v] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  for(const n of['c','r','asp','m'])gU[n]=gl.getUniformLocation(pr,n);
+}catch(e){gl=null}
+function warpedSource(){
+  const vw=video.videoWidth,vh=video.videoHeight;
+  if(!gl||!bigMouth||!warp.on)return video;
+  if(gc.width!==vw||gc.height!==vh){gc.width=vw;gc.height=vh;gl.viewport(0,0,vw,vh)}
+  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video)}catch(e){return video}
+  gl.uniform2f(gU.c,warp.cx,warp.cy);gl.uniform1f(gU.r,warp.r);gl.uniform1f(gU.asp,vw/vh);gl.uniform1f(gU.m,2);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  return gc;
+}
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
   const {dw,dh,ox,oy}=geo();
-  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(video,ox,oy,dw,dh);ctx.restore();
+  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),ox,oy,dw,dh);ctx.restore();
   ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(ox,oy,dw,dh);
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
@@ -234,11 +263,12 @@ function detect(){
       const s=face.ok?.5:1,w=Math.hypot(a.x-b.x,a.y-b.y);
       const L2=(k,v)=>face[k]+=(v-face[k])*s;
       L2('w',w);L2('x',nose.x);L2('y',nose.y);L2('chin',ch.y);
-      face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y);
+      face.mx=(up.x+lo.x)/2;face.my=(up.y+lo.y)/2;face.mw=Math.hypot(ml.x-mr.x,ml.y-mr.y)*(bigMouth&&gl?1.8:1);
+      {const asp=video.videoWidth/video.videoHeight,u=L[13],d=L[14],a1=L[61],a2=L[291];warp.cx=(u.x+d.x)/2;warp.cy=(u.y+d.y)/2;warp.r=1.8*Math.hypot((a1.x-a2.x)*asp,a1.y-a2.y);warp.on=true}
       const bs=r.faceBlendshapes?.[0]?.categories,j=bs?.find(c=>c.categoryName==='jawOpen')?.score;
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
       face.ok=true;face.seen=performance.now();
-    }else if(performance.now()-face.seen>600)face.ok=false;
+    }else{warp.on=false;if(performance.now()-face.seen>600)face.ok=false}
   }
   requestAnimationFrame(detect);
 }
