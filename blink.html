@@ -122,10 +122,11 @@ function hAt(o,x){
 }
 function groundAt(x){for(const h of holes)if(x>h.x+h.f+4&&x<h.x+h.w-4)return -1e9;return 0}
 function support(){let m=groundAt(P.x);const hw=P.r*.7;for(const o of obs)for(const dx of[-hw,0,hw])m=Math.max(m,hAt(o,P.x+dx));return m}
+const TILE=24;let voiceT=0;
 let grounded=true,coins=[],birds=[],pops=[],holes=[],voice=false,keyA=false,micLv=0,mth=.15,fell=false;
 function spawn(){
   const lvl=score;
-  if(lvl>=2&&Math.random()<.3){const w=60+Math.random()*Math.min(220,60+lvl*12);holes.push({x:W+20,w,f:0});spawnIn=1.4+Math.random()+w/(speed*speedMul);return}
+  if(lvl>=2&&Math.random()<.32){const r=Math.random(),w=r<.3?50+Math.random()*40:r<.6?120+Math.random()*120:(r<.85||lvl<10)?280+Math.random()*200:600+Math.random()*700;holes.push({x:W+20,w,f:0});spawnIn=1.4+Math.random()+w/(speed*speedMul);return}
   if(lvl>=6&&Math.random()<.2){birds.push({x:W+30,y:GROUND-96,f:0});spawnIn=1.6+Math.random();return}
   const pool=TYPES.filter(t=>lvl>=4||!['crate2','house'].includes(t.k));
   const t=pool[Math.floor(Math.random()*pool.length)];
@@ -145,7 +146,8 @@ function step(dt){
   spawnIn-=dt;if(spawnIn<=0)spawn();
   holes.forEach(h=>h.x-=sp*dt);holes=holes.filter(h=>h.x+h.w>-10);
   voice=micLv>mth||keyA;
-  if(voice){const h=holes.find(h=>h.f<h.w&&h.x+h.w>P.x-P.r&&h.x<W);if(h)h.f=Math.min(h.w,h.f+260*dt)}
+  voiceT=voice?voiceT+dt:0;
+  if(voice){const reach=P.x+P.r*.7+TILE*3;for(const h of holes){if(h.x+h.w<P.x-P.r||h.x>reach)continue;const lim=Math.min(h.w,reach-h.x);if(h.f<lim)h.f=Math.min(lim,h.f+600*dt)}}
   obs.forEach(o=>o.x-=sp*dt);coins.forEach(c=>c.x-=sp*dt);birds.forEach(b=>{b.x-=sp*1.25*dt;b.f+=dt});
   const prevFeet=GROUND-P.y,wasG=grounded;
   P.vy+=1850*dt;P.y+=P.vy*dt;
@@ -178,7 +180,7 @@ function draw(){
   holes.forEach(h=>{
     const ox=h.x+h.f,ow=h.w-h.f;
     if(ow>0){const g2=ctx.createLinearGradient(0,GROUND,0,H);g2.addColorStop(0,'#3d2410');g2.addColorStop(1,'#0b0603');ctx.fillStyle=g2;ctx.fillRect(ox,GROUND,ow,H-GROUND);ctx.fillStyle='#5aa64a';ctx.fillRect(h.x+h.w-3,GROUND,3,12)}
-    if(h.f>0){ctx.fillStyle='#e9c46a';ctx.fillRect(h.x,GROUND,h.f,12);ctx.fillStyle='#b5838d33';ctx.fillRect(h.x,GROUND+12,h.f,H-GROUND);ctx.strokeStyle='#a47148';ctx.lineWidth=2;for(let i=0;i<h.f;i+=14){ctx.beginPath();ctx.moveTo(h.x+i,GROUND);ctx.lineTo(h.x+i,GROUND+12);ctx.stroke()}ctx.fillStyle='#8d5524';ctx.fillRect(h.x,GROUND+12,h.f,4)}
+    if(h.f>0){ctx.fillStyle='#e9c46a';ctx.fillRect(h.x,GROUND,h.f,12);ctx.fillStyle='#b5838d33';ctx.fillRect(h.x,GROUND+12,h.f,H-GROUND);ctx.strokeStyle='#a47148';ctx.lineWidth=2;for(let i=TILE;i<h.f;i+=TILE){ctx.beginPath();ctx.moveTo(h.x+i,GROUND);ctx.lineTo(h.x+i,GROUND+12);ctx.stroke()}ctx.fillStyle='#8d5524';ctx.fillRect(h.x,GROUND+12,h.f,4)}
   });
   obs.forEach(o=>{
     const x=o.x,y=GROUND-o.h,w=o.w,h=o.h;
@@ -203,7 +205,8 @@ function draw(){
   if(eyeClosed>1||flash>0||state==='over'){ctx.beginPath();ctx.moveTo(x+5,y-8);ctx.lineTo(x+15,y-8);ctx.stroke()}
   else{ctx.beginPath();ctx.arc(x+10,y-8,4.2,0,7);ctx.fill()}
   ctx.fillStyle='#ff8fa3aa';ctx.beginPath();ctx.arc(x+3,y+4,5,0,7);ctx.fill();
-  if(voice&&state==='run'){ctx.fillStyle='#d62828';ctx.beginPath();ctx.ellipse(x+26,y+4,5,6,0,0,7);ctx.fill();ctx.font='900 24px sans-serif';ctx.fillText('啊～',x+30,y-30+Math.sin(t*30)*3)}
+  if(voice&&state==='run'){ctx.fillStyle='#d62828';ctx.beginPath();ctx.ellipse(x+26,y+4,5,6,0,0,7);ctx.fill();ctx.font='900 24px sans-serif';ctx.fillText('啊'+'～'.repeat(Math.min(8,1+Math.floor(voiceT*1.5))),x+30,y-30+Math.sin(t*30)*3)}
+  if(state==='run'&&holes.some(h=>h.f<h.w&&h.x<P.x+P.r+TILE*3+60&&h.x+h.w>P.x)){const zx=P.x+P.r*.7;ctx.setLineDash([5,4]);ctx.strokeStyle=voice?'#f77f00':'#ffffffcc';ctx.lineWidth=2;for(let i=0;i<3;i++)ctx.strokeRect(zx+i*TILE+1,GROUND-1,TILE-2,13);ctx.setLineDash([])}
 }
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;flash=Math.max(0,flash-dt);step(dt);draw();requestAnimationFrame(loop)}
