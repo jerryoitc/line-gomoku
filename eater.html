@@ -26,7 +26,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162200';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162202';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -36,7 +36,7 @@ button:disabled{opacity:.7}
   <div id="time">0.0</div>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
-<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="dice" aria-label="換裝">🎲</button><button id="big" aria-label="大嘴特效">👄</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="mute" aria-label="音效">🔊</button></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="dice" aria-label="換裝">🎲</button><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
 
 <script type="module">
 {
@@ -83,8 +83,8 @@ function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';try{localStora
 $('dice').onclick=()=>{unlock();newCostume()};
 function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
 $('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
-function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}showZoom();
-$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom2',zi)}catch(e){}};
+function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}
+if(0)$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom2',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
 
 // ---- 遊戲狀態 ----
@@ -202,11 +202,8 @@ function warpedSource(){
 }
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
-  const s=scl(),dw=vw*s,dh=vh*s,oxs=face.Sx-(1-face.cxn)*dw,oy=face.Sy-face.cyn*dh;
-  const P=face.poly;if(!P||!face.ok)return;
-  const path=()=>{ctx.beginPath();const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(i===0)ctx.moveTo(mx,my);else ctx.quadraticCurveTo(a.x,a.y,mx,my)}ctx.quadraticCurveTo(P[0].x,P[0].y,(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2);ctx.closePath()};
-  ctx.save();path();ctx.lineWidth=8;ctx.strokeStyle='#fff';ctx.stroke();ctx.clip();ctx.fillStyle=skin;ctx.fill();
-  ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),CW-oxs-dw,oy,dw,dh);ctx.restore();
+  const s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;
+  ctx.save();ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),(CW-dw)/2,(CH-dh)/2,dw,dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 let jig=0,growl=0;
@@ -387,7 +384,7 @@ function draw(){
   for(const t of texts){ctx.globalAlpha=Math.min(1,t.l*2);ctx.font=t.big?'120px sans-serif':'900 28px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;if(!t.big)ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y)}
   ctx.globalAlpha=1;
   if(sick>0&&face.ok){ctx.font='64px sans-serif';ctx.fillText('🤮',face.x+face.w*.55,face.y-face.w*.5)}
-  if(cam&&face.ok&&performance.now()-edge<600){const t='臉超出鏡頭了，手機拿遠一點';ctx.font='900 20px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText(t,CW/2,CH*.16);ctx.fillText(t,CW/2,CH*.16)}
+  if(0){const t='臉超出鏡頭了，手機拿遠一點';ctx.font='900 20px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText(t,CW/2,CH*.16);ctx.fillText(t,CW/2,CH*.16)}
   if(cam&&!face.ok&&state!=='win'){ctx.font='900 22px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText('請把臉對準鏡頭',CW/2,CH*.55);ctx.fillText('請把臉對準鏡頭',CW/2,CH*.55)}
 }
 requestAnimationFrame(loop);
@@ -396,7 +393,7 @@ requestAnimationFrame(loop);
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 let lm=null,lastVT=-1;
-function mapPt(p){const s=scl();return{x:face.Sx-(p.x-face.cxn)*video.videoWidth*s,y:face.Sy+(p.y-face.cyn)*video.videoHeight*s}}
+function mapPt(p){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh),dw=vw*s,dh=vh*s;return{x:(CW-dw)/2+(1-p.x)*dw,y:(CH-dh)/2+p.y*dh}}
 function detect(){
   if(video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
