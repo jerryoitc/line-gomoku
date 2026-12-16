@@ -29,7 +29,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162244';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162248';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -39,7 +39,7 @@ button:disabled{opacity:.7}
   <div id="time">0.0</div>
 </div>
 <div id="msg"><b>大胃王</b><span>張開嘴巴，食物到嘴邊時「咬」下去<br>炸彈、大便、蟲不能吃，會吐光光</span></div>
-<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="dice" aria-label="換裝">🎲</button><button id="zoom" aria-label="鏡頭大小">🔍</button><button id="toon" aria-label="卡通風格">🎨</button><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
+<div class="bot"><a id="home" href="games.html" aria-label="主頁">🏠</a><button id="go">開始</button><button id="dice" aria-label="換裝">🎲</button><button id="toon" aria-label="卡通風格">🎨</button><button id="big" aria-label="大嘴特效">👄</button><button id="mute" aria-label="音效">🔊</button></div>
 
 <script type="module">
 {
@@ -90,7 +90,7 @@ $('toon').onclick=()=>{toon=!toon;showToon();try{localStorage.setItem('eaterToon
 function showBig(){$('big').classList.toggle('off',!bigMouth)}showBig();
 $('big').onclick=()=>{bigMouth=!bigMouth;showBig();try{localStorage.setItem('eaterBig',bigMouth?'1':'0')}catch(e){}};
 function showZoom(){$('zoom').textContent=Math.round(ZOOMS[zi]*100)+'%'}
-showZoom();$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom4',zi)}catch(e){}};
+if(0)$('zoom').onclick=()=>{zi=(zi+1)%ZOOMS.length;showZoom();face.ok=false;try{localStorage.setItem('eaterZoom4',zi)}catch(e){}};
 setMute(muted);$('mute').onclick=()=>{unlock();setMute(!muted)};
 
 // ---- 遊戲狀態 ----
@@ -207,7 +207,7 @@ function warpedSource(){
   return gc;
 }
 const bgc=document.createElement('canvas');bgc.width=48;bgc.height=64;const bgx=bgc.getContext('2d');
-function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=Math.min(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?Math.min(CH-dh,Math.max(0,(CH-dh)*.18)):(CH-dh)/2,c}}
+function vgeo(){const vw=video.videoWidth,vh=video.videoHeight,c=Math.max(CW/vw,CH/vh),s=c,dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:(CH-dh)/2,c}}
 function drawVideo(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
   const g=vgeo(),src=warpedSource();
@@ -378,7 +378,8 @@ function drawBody(){
   const fw=face.w,M=IMG.meta[C.img],now=performance.now()/1000;
   const st=stageOf(fat);if(st!==stageShown){stagePrev=stageShown;stageShown=st;stageT0=now}
   const stageFade=Math.min(1,(now-stageT0)/.3);
-  const sc=fw*2.6/M[0].feet;
+  const top0=face.chin-fw*.05,room=CH-top0-78;
+  const sc=Math.max(fw*1.1,Math.min(fw*2.6,room))/M[0].feet;
   const lo=[0,4,9][st],span=[4,5,4][st],frac=Math.max(0,Math.min(1,(shownFat-lo)/span));
   const wob=1+Math.sin(now*18)*jig*.06;
   const draw1=(i,alpha,grow)=>{const m=M[i],im=set[i];const sx=sc*grow*wob,sy=sc/wob;
