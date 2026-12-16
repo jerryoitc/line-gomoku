@@ -29,7 +29,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162215';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162244';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -122,7 +122,7 @@ function spawn(){
   const bad=Math.random()<badRate;
   const list=bad?BAD:FOODS;
   const size=Math.max(46,Math.min(72,CW*.14));
-  items.push({x:size/2+Math.random()*(CW-size),y:-size,vy:CH*(.22+Math.random()*.12)*(1+(level-1)*.2),e:list[Math.floor(Math.random()*list.length)],bad,size,r:Math.random()*6,vr:(Math.random()-.5)*2});
+  items.push({x:size/2+Math.random()*(CW-size),y:-size,vy:CH*(.22+Math.random()*.12)*(1+(level-1)*.2),e:list[Math.floor(Math.random()*list.length)],fi:bad||!IMG.food.length?-1:Math.floor(Math.random()*IMG.food.length),bad,size,r:Math.random()*6,vr:(Math.random()-.5)*2});
   spawnT=Math.max(.45,1-(level-1)*.1)*(.7+Math.random()*.6);
 }
 
@@ -232,25 +232,33 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const TEE=['#ff595e','#ffca3a','#8ac926','#1982c4','#6a4c93','#ff924c','#ffffff','#f15bb5'];
 const SHORTS=['#1d3557','#457b9d','#6c757d','#2a9d8f','#e76f51','#264653'];
 // 角色：top 上衣、bt 下身(shorts/pants/robe/gown/animal/fish/snake/snow)、arm 手臂、hat 頭飾、gl 眼鏡、fx 臉部、hand 手持、tail 尾巴、pat 花紋
+// ---- Gemini 圖片素材 ----
+const IMG={ready:false,body:{},meta:null,food:[],gl:{}};
+const FOODIMG=['f_burger','f_pizza','f_donut','f_chicken','f_sushi','f_icecream','f_riceball','f_watermelon','f_cupcake','f_hotdog','f_strawberry','f_dumpling'];
+function ld(n){const im=new Image();im.src='eater-assets/'+n+'.webp?v='+VER;return im}
+fetch('eater-assets/bodies.json?v='+VER).then(r=>r.json()).then(m=>{IMG.meta=m;for(const k in m)IMG.body[k]=[0,1,2].map(i=>ld(k+i));IMG.ready=true;if(cos&&!cos.img)newCostume()}).catch(e=>console.error(e));
+for(const n of FOODIMG)IMG.food.push(ld(n));
+for(const n of['round','sun','star','monocle'])IMG.gl[n]=ld('g_'+n);
+let stageShown=0,stagePrev=0,stageT0=-1e9;
 const CHARS=[
- {n:'阿土伯',top:'#7f5539',bt:'pants',btc:'#3d2b1f',arm:'sleeve',hat:'skullcap',fx:'mustache',hand:'ingot',pat:'buttons'},
- {n:'公主',top:'#ffafcc',bt:'gown',btc:'#ffc8dd',arm:'skin',hat:'tiara',hand:'scepter',pat:'lace'},
- {n:'鴨子',top:'#ffe066',bt:'animal',btc:'#ffe066',shoe:'#fb8500',arm:'wing',hat:'duck',belly:'#fff3b0',tail:'duck'},
- {n:'狗狗',top:'#c68b59',bt:'animal',btc:'#c68b59',shoe:'#8d5524',arm:'fur',hat:'dogears',belly:'#f3d5b5',tail:'dog'},
+ {n:'阿土伯',img:'atubo',top:'#7f5539',bt:'pants',btc:'#3d2b1f',arm:'sleeve',hat:'skullcap',fx:'mustache',hand:'ingot',pat:'buttons'},
+ {n:'公主',img:'princess',top:'#ffafcc',bt:'gown',btc:'#ffc8dd',arm:'skin',hat:'tiara',hand:'scepter',pat:'lace'},
+ {n:'鴨子',img:'duck',top:'#ffe066',bt:'animal',btc:'#ffe066',shoe:'#fb8500',arm:'wing',hat:'duck',belly:'#fff3b0',tail:'duck'},
+ {n:'狗狗',img:'dog',top:'#c68b59',bt:'animal',btc:'#c68b59',shoe:'#8d5524',arm:'fur',hat:'dogears',belly:'#f3d5b5',tail:'dog'},
  {n:'貓咪',top:'#f4a261',bt:'animal',btc:'#f4a261',shoe:'#fff',arm:'fur',hat:'catears',fx:'whisker',belly:'#fff8e7',tail:'cat',pat:'stripes'},
- {n:'魚',top:'#4cc9f0',bt:'fish',btc:'#4cc9f0',arm:'fin',hat:'fin',belly:'#caf0f8',pat:'scales'},
+ {n:'魚',img:'fish',top:'#4cc9f0',bt:'fish',btc:'#4cc9f0',arm:'fin',hat:'fin',belly:'#caf0f8',pat:'scales'},
  {n:'蛇',top:'#70e000',bt:'snake',btc:'#70e000',arm:'none',hat:'none',fx:'tongue',belly:'#ccff33',pat:'diamond'},
- {n:'財神爺',top:'#d00000',bt:'robe',btc:'#d00000',arm:'sleeve',hat:'caishen',fx:'beard',hand:'ingot',pat:'gold'},
- {n:'軍人',top:'#606c38',bt:'pants',btc:'#283618',shoe:'#222',arm:'sleeve',hat:'helmet',pat:'camo',hand:'medal'},
- {n:'戰士',top:'#adb5bd',bt:'pants',btc:'#6c584c',shoe:'#5e503f',arm:'sleeve',hat:'viking',pat:'armor',hand:'sword',off:'shield'},
- {n:'雪人',top:'#ffffff',bt:'snow',btc:'#ffffff',arm:'stick',hat:'tophat',fx:'scarf',pat:'coal'},
- {n:'魔法師',top:'#5a189a',bt:'robe',btc:'#5a189a',arm:'sleeve',hat:'wizard',fx:'whitebeard',hand:'wand',pat:'stars'},
- {n:'武士',top:'#9d0208',bt:'pants',btc:'#370617',shoe:'#222',arm:'sleeve',hat:'kabuto',pat:'samurai',hand:'katana'}
+ {n:'財神爺',img:'caishen',top:'#d00000',bt:'robe',btc:'#d00000',arm:'sleeve',hat:'caishen',fx:'beard',hand:'ingot',pat:'gold'},
+ {n:'軍人',img:'soldier',top:'#606c38',bt:'pants',btc:'#283618',shoe:'#222',arm:'sleeve',hat:'helmet',pat:'camo',hand:'medal'},
+ {n:'戰士',img:'warrior',top:'#adb5bd',bt:'pants',btc:'#6c584c',shoe:'#5e503f',arm:'sleeve',hat:'viking',pat:'armor',hand:'sword',off:'shield'},
+ {n:'雪人',img:'snowman',top:'#ffffff',bt:'snow',btc:'#ffffff',arm:'stick',hat:'tophat',fx:'scarf',pat:'coal'},
+ {n:'魔法師',img:'wizard',top:'#5a189a',bt:'robe',btc:'#5a189a',arm:'sleeve',hat:'wizard',fx:'whitebeard',hand:'wand',pat:'stars'},
+ {n:'武士',img:'samurai',top:'#9d0208',bt:'pants',btc:'#370617',shoe:'#222',arm:'sleeve',hat:'kabuto',pat:'samurai',hand:'katana'}
 ];
 let cos=null;
 function newCostume(){
-  if(Math.random()<.35)cos={n:'普通人',top:pick(TEE),bt:'shorts',btc:pick(SHORTS),arm:'tee',hat:pick(['none','cap','beanie','bow','none']),gl:pick(['none','round','sun','star','none']),pat:pick(['none','stripe','none'])};
-  else{const c=pick(CHARS.filter(c=>!cos||c.n!==cos.n));cos={...c,gl:c.gl||(Math.random()<.25&&!['蛇','魚','雪人'].includes(c.n)?pick(['round','sun','star']):'none')}}
+  if(Math.random()<.35)cos={n:'普通人',img:'tee',top:pick(TEE),bt:'shorts',btc:pick(SHORTS),arm:'tee',hat:pick(['none','cap','beanie','bow','none']),gl:pick(['none','round','sun','star','monocle','none']),pat:pick(['none','stripe','none'])};
+  else{const pool=CHARS.filter(c=>(!IMG.ready||c.img)&&(!cos||c.n!==cos.n));const c=pick(pool);cos={...c,gl:c.gl||(Math.random()<.25&&!['蛇','魚','雪人'].includes(c.n)?pick(['round','sun','star','monocle']):'none')}}
   texts.push({x:CW/2,y:CH*.2,t:'變身：'+cos.n+'！',l:2});
 }
 newCostume();
@@ -273,7 +281,7 @@ function torso(cx,top,SW,WW,HW,TH){
 }
 function shoe(x,y,w,h,sd,col){ctx.beginPath();ctx.moveTo(x-sd*w*.35,y-h*.5);ctx.quadraticCurveTo(x-sd*w*.4,y+h*.5,x-sd*w*.3,y+h*.5);ctx.lineTo(x+sd*w*.55,y+h*.5);ctx.quadraticCurveTo(x+sd*w*.75,y+h*.5,x+sd*w*.65,y-h*.05);ctx.quadraticCurveTo(x+sd*w*.5,y-h*.55,x,y-h*.6);ctx.closePath();ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.stroke()}
 function mitt(x,y,r,sd,col){blob(x,y,r,r*1.1,col);blob(x-sd*r*.85,y-r*.35,r*.42,r*.38,col,.4*sd)}
-function drawBody(){
+function drawBodyProc(){
   const fw=face.w,cx=face.x,k=Math.max(0,shownFat/MAX),e=k*k*(3-2*k),now=performance.now()/1000,C=cos;
   const wob=1+Math.sin(now*18)*jig*.08;
   const SW=fw*(.62+e*.55),WW=Math.min(fw*(.36+e*1.75),CW*.95)*wob,HW=fw*(.46+e*1.05)*wob,TH=fw*(1+e*.3)/wob;
@@ -363,6 +371,23 @@ function drawBody(){
   if(C.fx==='scarf'){limb(cx-fw*.25,top,cx+fw*.25,top,fw*.12,'#e63946');limb(cx+fw*.15,top,cx+fw*.25,top+fw*.35,fw*.1,'#e63946')}
   if(fat===0&&state==='run'){growl-=1/60;if(growl<=0){growl=2.5;texts.push({x:cx+bw*.5+fw*.3,y:cy,t:'咕嚕～',l:1.2})}}
 }
+function stageOf(f){return f<4?0:f<9?1:2}
+function drawBody(){
+  const C=cos,set=C&&C.img&&IMG.ready&&IMG.body[C.img];
+  if(!set||!set.every(i=>i.complete&&i.naturalWidth)){drawBodyProc();return}
+  const fw=face.w,M=IMG.meta[C.img],now=performance.now()/1000;
+  const st=stageOf(fat);if(st!==stageShown){stagePrev=stageShown;stageShown=st;stageT0=now}
+  const stageFade=Math.min(1,(now-stageT0)/.3);
+  const sc=fw*2.6/M[0].feet;
+  const lo=[0,4,9][st],span=[4,5,4][st],frac=Math.max(0,Math.min(1,(shownFat-lo)/span));
+  const wob=1+Math.sin(now*18)*jig*.06;
+  const draw1=(i,alpha,grow)=>{const m=M[i],im=set[i];const sx=sc*grow*wob,sy=sc/wob;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(face.x,face.chin-fw*.05);ctx.scale(sx,sy);ctx.drawImage(im,-m.nx,-m.ny);ctx.restore()};
+  if(stageFade<1)draw1(stagePrev,1,1);
+  draw1(st,stageFade,1+frac*.1);
+  ctx.globalAlpha=1;
+  if(fat===0&&state==='run'){growl-=1/60;if(growl<=0){growl=2.5;texts.push({x:face.x+fw*.9,y:face.chin+fw*.8,t:'咕嚕～',l:1.2})}}
+}
 function drawHead(){
   const C=cos,fw=face.w;if(!C||!face.top)return;
   const T=face.top,rot=face.roll||0;
@@ -385,7 +410,13 @@ function drawHead(){
   if(h==='fin')poly([[-fw*.2,fw*.06],[fw*.05,-fw*.35],[fw*.25,fw*.06]],C.top);
   ctx.restore();
   // 眼鏡
-  if(C.gl&&C.gl!=='none'&&face.el){
+  if(C.gl&&C.gl!=='none'&&face.el&&IMG.gl[C.gl]&&IMG.gl[C.gl].naturalWidth){
+    const a=face.el,b=face.er,d=Math.hypot(b.x-a.x,b.y-a.y),im=IMG.gl[C.gl];
+    ctx.save();
+    if(C.gl==='monocle'){ctx.translate(b.x-d*.12,b.y+d*.05);ctx.rotate(rot);const w=d*.62;ctx.drawImage(im,-w*.33,-w*.33,w,w*im.naturalHeight/im.naturalWidth)}
+    else{ctx.translate((a.x+b.x)/2,(a.y+b.y)/2);ctx.rotate(rot);const w=d*1.45,h=w*im.naturalHeight/im.naturalWidth;ctx.drawImage(im,-w/2,-h*.5,w,h)}
+    ctx.restore();
+  }else if(C.gl&&C.gl!=='none'&&face.el){
     const a=face.el,b=face.er,d=Math.hypot(b.x-a.x,b.y-a.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     ctx.save();ctx.translate(mx,my);ctx.rotate(rot);const r=d*.22,o=d*.27;
     ctx.lineWidth=4;ctx.strokeStyle=INK;
@@ -421,7 +452,7 @@ function draw(){
     ctx.beginPath();ctx.arc(face.mx,face.my,Math.max(face.mw*.75,face.w*.32,40),0,7);ctx.stroke();ctx.setLineDash([]);
   }
   ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.globalAlpha=1;ctx.fillStyle='#ffffffd9';ctx.beginPath();ctx.arc(0,0,it.size*.55,0,7);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#14213d40';ctx.stroke();ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillStyle='#000';ctx.fillText(it.e,0,0);ctx.restore()}
+  for(const it of items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.r);ctx.globalAlpha=1;ctx.fillStyle='#ffffffd9';ctx.beginPath();ctx.arc(0,0,it.size*.55,0,7);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#14213d40';ctx.stroke();const fim=it.fi>=0&&IMG.food[it.fi];if(fim&&fim.naturalWidth){const s=it.size*.95/Math.max(fim.naturalWidth,fim.naturalHeight);ctx.drawImage(fim,-fim.naturalWidth*s/2,-fim.naturalHeight*s/2,fim.naturalWidth*s,fim.naturalHeight*s)}else{ctx.font=it.size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.fillStyle='#000';ctx.fillText(it.e,0,0)}ctx.restore()}
   for(const p of parts){ctx.globalAlpha=Math.min(1,p.l);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill()}
   ctx.globalAlpha=1;
   for(const t of texts){ctx.globalAlpha=Math.min(1,t.l*2);ctx.font=t.big?'120px sans-serif':'900 28px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;if(!t.big)ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y)}
