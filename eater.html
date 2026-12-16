@@ -26,7 +26,7 @@ button,.bot a{font:inherit;font-weight:900;font-size:18px;border:0;border-radius
 #zoom{font-size:15px}
 button:disabled{opacity:.7}
 </style>
-<script>const VER='202612162158';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
+<script>const VER='202612162200';fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const VER='(\d+)'/);if(m&&m[1]!==VER)location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(()=>{})</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -53,7 +53,7 @@ const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 // ---- 音效 ----
 let bigMouth=true;try{bigMouth=localStorage.getItem('eaterBig')!=='0'}catch(e){}
 const ZOOMS=[1,.8,.65,.5,.4,.3,.22];let zi=3;try{const r=localStorage.getItem('eaterZoom2');if(r!==null&&+r>=0&&+r<ZOOMS.length)zi=+r}catch(e){}
-const GAIN=1.6;
+const GAIN=2.1;let skin='#e0ac8a',edge=0;const sk=document.createElement('canvas');sk.width=sk.height=8;const skx=sk.getContext('2d',{willReadFrequently:true});
 function scl(){return Math.max(CW/video.videoWidth,CH/video.videoHeight)*ZOOMS[zi]}
 function anchor(){
   const fw=face.w||CW*.3;
@@ -205,7 +205,7 @@ function drawVideo(){
   const s=scl(),dw=vw*s,dh=vh*s,oxs=face.Sx-(1-face.cxn)*dw,oy=face.Sy-face.cyn*dh;
   const P=face.poly;if(!P||!face.ok)return;
   const path=()=>{ctx.beginPath();const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(i===0)ctx.moveTo(mx,my);else ctx.quadraticCurveTo(a.x,a.y,mx,my)}ctx.quadraticCurveTo(P[0].x,P[0].y,(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2);ctx.closePath()};
-  ctx.save();path();ctx.lineWidth=8;ctx.strokeStyle='#fff';ctx.stroke();ctx.clip();
+  ctx.save();path();ctx.lineWidth=8;ctx.strokeStyle='#fff';ctx.stroke();ctx.clip();ctx.fillStyle=skin;ctx.fill();
   ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),CW-oxs-dw,oy,dw,dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
@@ -387,6 +387,7 @@ function draw(){
   for(const t of texts){ctx.globalAlpha=Math.min(1,t.l*2);ctx.font=t.big?'120px sans-serif':'900 28px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;if(!t.big)ctx.strokeText(t.t,t.x,t.y);ctx.fillText(t.t,t.x,t.y)}
   ctx.globalAlpha=1;
   if(sick>0&&face.ok){ctx.font='64px sans-serif';ctx.fillText('🤮',face.x+face.w*.55,face.y-face.w*.5)}
+  if(cam&&face.ok&&performance.now()-edge<600){const t='臉超出鏡頭了，手機拿遠一點';ctx.font='900 20px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText(t,CW/2,CH*.16);ctx.fillText(t,CW/2,CH*.16)}
   if(cam&&!face.ok&&state!=='win'){ctx.font='900 22px "Noto Sans TC",sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.strokeText('請把臉對準鏡頭',CW/2,CH*.55);ctx.fillText('請把臉對準鏡頭',CW/2,CH*.55)}
 }
 requestAnimationFrame(loop);
@@ -414,6 +415,8 @@ function detect(){
       face.open=j??Math.min(1,Math.hypot(up.x-lo.x,up.y-lo.y)/(face.mw*.6));
       {const t=mapPt(L[10]),e1=mapPt(L[33]),e2=mapPt(L[263]);const[el,er]=e1.x<e2.x?[e1,e2]:[e2,e1];face.top=t;face.el=el;face.er=er;face.nose=nose;face.roll=Math.atan2(er.y-el.y,er.x-el.x)}
       face.ok=true;face.seen=performance.now();
+      {let mn=1,mx=0,my=0,mny=1;for(const i of OVAL){const q=L[i];mn=Math.min(mn,q.x);mx=Math.max(mx,q.x);mny=Math.min(mny,q.y);my=Math.max(my,q.y)}edge=(mn<.01||mx>.99||mny<.01||my>.99)?performance.now():edge}
+      if(!(lastVT*10%10|0)){try{const n=L[1],c=L[205];const vw=video.videoWidth,vh=video.videoHeight;skx.drawImage(video,c.x*vw-4,c.y*vh-4,8,8,0,0,8,8);const d=skx.getImageData(4,4,1,1).data;skin='rgb('+d[0]+','+d[1]+','+d[2]+')'}catch(e){}}
     }else{warp.on=false;if(performance.now()-face.seen>600)face.ok=false}
   }
   requestAnimationFrame(detect);
