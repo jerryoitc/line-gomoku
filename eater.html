@@ -49,7 +49,7 @@ const FOODS=['🍔','🍕','🍩','🍎','🍌','🍗','🍣','🍦','🍪','�
 const BAD=['💣','💩','🐛','🪳','🧦','🪨','🔩','🕷️'];
 
 // ---- 音效 ----
-const ZOOMS=[1,.8,.65,.5];let zi=2;try{const v=+localStorage.getItem('eaterZoom');if(v>=0&&v<4)zi=v}catch(e){}
+const ZOOMS=[1,.8,.65,.5];let zi=2;try{const r=localStorage.getItem('eaterZoom');if(r!==null&&+r>=0&&+r<4)zi=+r}catch(e){}
 function geo(){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(CW/vw,CH/vh)*ZOOMS[zi],dw=vw*s,dh=vh*s;return{dw,dh,ox:(CW-dw)/2,oy:dh<CH?(CH-dh)*.3:(CH-dh)/2}}
 let ac=null,muted=false;
 try{muted=localStorage.getItem('eaterMute')==='1'}catch(e){}
