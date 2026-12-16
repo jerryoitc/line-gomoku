@@ -127,7 +127,7 @@ function bite(){
   }else{
     sfx.yum();
     for(const it of hit){texts.push({x:it.x,y:it.y-20,t:'好吃！',l:.8});for(let i=0;i<10;i++)parts.push({x:face.mx,y:face.my,vx:(Math.random()-.5)*200,vy:-Math.random()*200,l:.5,c:'#f4a261',s:3})}
-    setFat(fat+hit.length);
+    setFat(fat+hit.length);jig=1;
     if(fat>=MAX)win();
   }
 }
@@ -159,7 +159,7 @@ function loop(now){
   }
   parts.forEach(p=>{p.vy+=600*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt});parts=parts.filter(p=>p.l>0);
   texts.forEach(t=>{t.l-=dt;t.y-=30*dt});texts=texts.filter(t=>t.l>0);
-  shownFat+=(fat-shownFat)*Math.min(1,dt*4);
+  shownFat+=(fat-shownFat)*Math.min(1,dt*4);jig=Math.max(0,jig-dt*1.5);
   draw();
   requestAnimationFrame(loop);
 }
@@ -198,29 +198,34 @@ function drawVideo(){
   ctx.translate(CW,0);ctx.scale(-1,1);ctx.drawImage(warpedSource(),ox,oy,dw,dh);ctx.restore();
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+let jig=0,growl=0;
+function limb(x1,y1,x2,y2,w,col){ctx.lineCap='round';ctx.strokeStyle='#14213d';ctx.lineWidth=w+6;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke()}
+function blob(x,y,rx,ry,col){ctx.fillStyle=col;ctx.strokeStyle='#14213d';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();ctx.stroke()}
 function drawBody(){
-  const fw=face.w,cx=face.x,k=shownFat/MAX,top=face.chin-fw*.02;
-  const bw=Math.min(fw*(1+k*1.5),CW*.96),bh=fw*(1.1+k*.35),cy=top+bh*.5;
+  const fw=face.w,cx=face.x,k=Math.max(0,shownFat/MAX),e=k*k*(3-2*k),now=performance.now()/1000;
+  const wob=1+Math.sin(now*18)*jig*.08;
+  const bw=Math.min(fw*(.34+e*1.85),CW*.95)*wob,bh=fw*(1.05+e*.45)/wob;
+  const top=face.chin+fw*.04,cy=top+bh*.5,bot=cy+bh*.5;
+  const BODY='#9be7c4',DARK='#57cc99',SK='#ffd6a5',SHOE='#ff8fab';
   // 腳
-  ctx.fillStyle='#264653';
-  rr(cx-bw*.3-fw*.12,cy+bh*.3,fw*.24,fw*.42,fw*.1);rr(cx+bw*.3-fw*.12,cy+bh*.3,fw*.24,fw*.42,fw*.1);
-  ctx.fillStyle='#14213d';
-  rr(cx-bw*.3-fw*.16,cy+bh*.3+fw*.36,fw*.32,fw*.14,fw*.07);rr(cx+bw*.3-fw*.16,cy+bh*.3+fw*.36,fw*.32,fw*.14,fw*.07);
+  const lw=fw*(.07+e*.13),ll=fw*(.55-e*.2),lx=Math.max(bw*.22,fw*.09);
+  for(const sd of[-1,1]){limb(cx+sd*lx,bot-fw*.08,cx+sd*lx*1.05,bot+ll,lw,DARK);blob(cx+sd*(lx*1.05+fw*.05),bot+ll+fw*.03,fw*(.1+e*.05),fw*(.06+e*.02),SHOE)}
   // 脖子
-  ctx.fillStyle='#ffd6a5';rr(cx-fw*.14,face.chin-fw*.12,fw*.28,fw*.22,fw*.05);
+  ctx.fillStyle=SK;ctx.fillRect(cx-fw*.09,face.chin-fw*.1,fw*.18,fw*.2);
   // 身體
-  ctx.fillStyle='#e63946';ctx.beginPath();ctx.ellipse(cx,cy,bw/2,bh/2,0,0,7);ctx.fill();
-  ctx.fillStyle='#ffe5ec';ctx.beginPath();ctx.ellipse(cx,cy+bh*.1,bw*(.22+k*.12),bh*(.28+k*.06),0,0,7);ctx.fill();
-  ctx.fillStyle='#d6798a';ctx.beginPath();ctx.arc(cx,cy+bh*.12,fw*.025,0,7);ctx.fill();
+  blob(cx,cy,bw/2,bh/2,BODY);
+  // 肚子
+  ctx.fillStyle='#fff8e7';ctx.beginPath();ctx.ellipse(cx,cy+bh*.1,bw*.34,bh*.3,0,0,7);ctx.fill();
+  // 愛心
+  const hs=fw*(.05+e*.08);ctx.fillStyle='#ff8fab';ctx.beginPath();ctx.moveTo(cx,cy+bh*.1+hs*.6);ctx.bezierCurveTo(cx-hs*1.4,cy+bh*.1-hs*.3,cx-hs*.5,cy+bh*.1-hs*1.2,cx,cy+bh*.1-hs*.4);ctx.bezierCurveTo(cx+hs*.5,cy+bh*.1-hs*1.2,cx+hs*1.4,cy+bh*.1-hs*.3,cx,cy+bh*.1+hs*.6);ctx.fill();
+  if(e<.15){ctx.strokeStyle='#14213d66';ctx.lineWidth=2;for(let i=0;i<3;i++){const y=cy-bh*.15+i*fw*.08;ctx.beginPath();ctx.moveTo(cx-bw*.3,y);ctx.quadraticCurveTo(cx,y+fw*.02,cx+bw*.3,y);ctx.stroke()}}
   // 手
-  const sw=Math.sin(performance.now()/300)*.15;
-  for(const sd of[-1,1]){
-    ctx.save();ctx.translate(cx+sd*bw*.47,cy-bh*.12);ctx.rotate(sd*(.3+k*.6+sw));
-    ctx.fillStyle='#e63946';rr(-fw*.1,0,fw*.2,fw*.5,fw*.1);
-    ctx.fillStyle='#ffd6a5';ctx.beginPath();ctx.arc(0,fw*.52,fw*.11,0,7);ctx.fill();ctx.restore();
-  }
+  const aw=fw*(.06+e*.08),al=fw*(.5-e*.12),ang=.25+e*.9+Math.sin(now*4)*.12;
+  for(const sd of[-1,1]){const sx=cx+sd*bw*(.42-e*.05),sy=cy-bh*.25,ex=sx+sd*Math.sin(ang)*al,ey=sy+Math.cos(ang)*al;limb(sx,sy,ex,ey,aw,BODY);blob(ex,ey,fw*(.07+e*.05),fw*(.07+e*.05),SK)}
   // 領口
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(cx,top+fw*.04,fw*.2,fw*.07,0,0,7);ctx.fill();
+  blob(cx,top,fw*.16,fw*.05,'#fff');
+  // 咕嚕
+  if(fat===0&&state==='run'){growl-=1/60;if(growl<=0){growl=2.5;texts.push({x:cx+bw*.5+fw*.3,y:cy,t:'咕嚕～',l:1.2})}}
 }
 function drawCartoonHead(){
   const w=face.w,x=face.x,y=face.y,k=shownFat/MAX;
