@@ -177,7 +177,7 @@ function drawBody(){
   // 手
   const sw=Math.sin(performance.now()/300)*.15;
   for(const sd of[-1,1]){
-    ctx.save();ctx.translate(cx+sd*bw*.47,cy-bh*.12);ctx.rotate(sd*(.9+sw));
+    ctx.save();ctx.translate(cx+sd*bw*.47,cy-bh*.12);ctx.rotate(sd*(.3+k*.6+sw));
     ctx.fillStyle='#e63946';rr(-fw*.1,0,fw*.2,fw*.5,fw*.1);
     ctx.fillStyle='#ffd6a5';ctx.beginPath();ctx.arc(0,fw*.52,fw*.11,0,7);ctx.fill();ctx.restore();
   }
